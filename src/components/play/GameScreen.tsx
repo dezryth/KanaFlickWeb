@@ -11,6 +11,7 @@ import {
   Swords,
   X,
 } from "lucide-react";
+import { characterRequiresRendaku } from "@/lib/kana";
 import { FlickKeycapDiagram } from "@/components/FlickKeycapDiagram";
 import type { RunSyncState } from "@/components/play/types";
 import { formatClock, formatCpm } from "@/lib/ranks";
@@ -170,6 +171,14 @@ export function GameScreen({
   const typedLength = snapshot.convertedInput.length;
   const isPaused = snapshot.phase === "paused";
   const targetChars = Array.from(target);
+  // Only the last typed kana can still be modified by the keyboard.
+  const typed = snapshot.convertedInput[prefixLength];
+  const expected = targetChars[prefixLength];
+  const almost = !isPaused && typedLength === prefixLength + 1 && Boolean(expected)
+    && characterRequiresRendaku(typed, expected);
+  const modifierHint = almost && /[ばびぶべぼバビブベボ]/.test(typed)
+    ? "Tap ゛゜ again"
+    : "Tap modifier";
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -245,7 +254,12 @@ export function GameScreen({
                     60-kana sprint · word {snapshot.wordsCompleted + 1}
                   </span>
                 </div>
-                {rival ? (
+                {almost ? (
+                  <span role="status" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan-200 px-2.5 py-1 text-xs font-bold text-ink">
+                    <span className="font-jp">{typed} → {expected}</span>
+                    {modifierHint}
+                  </span>
+                ) : rival ? (
                   <RivalChip rival={rival} cpm={snapshot.cpm} elapsedMs={snapshot.elapsedMs} />
                 ) : (
                   <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cream/15 px-2.5 py-1 text-[0.68rem] font-bold text-cream/55">
@@ -271,9 +285,10 @@ export function GameScreen({
                 >
                   {targetChars.map((char, index) => {
                     const done = index < prefixLength;
-                    const wrong = !done && index < typedLength;
+                    const close = almost && index === prefixLength;
+                    const wrong = !done && !close && index < typedLength;
                     const shown = char;
-                    const cursor = !done && !wrong && index === prefixLength && snapshot.phase === "playing";
+                    const cursor = !done && !close && !wrong && index === prefixLength && snapshot.phase === "playing";
                     const sizeClass = hasKanji
                       ? "size-[clamp(2.35rem,7.2vw,3.4rem)] rounded-[15px] text-[clamp(1.4rem,4vw,2rem)]"
                       : "size-[clamp(2.6rem,9.6vw,4.8rem)] rounded-[18px] text-[clamp(1.6rem,4.9vw,2.85rem)] sm:rounded-[22px]";
@@ -281,10 +296,12 @@ export function GameScreen({
                       <span
                         key={`${index}-${done ? "d" : wrong ? `w-${shown}` : cursor ? "c" : "p"}-${snapshot.wordsCompleted}`}
                         data-kana-cell
-                        data-state={done ? "done" : wrong ? "wrong" : "pending"}
+                        data-state={done ? "done" : close ? "almost" : wrong ? "wrong" : "pending"}
                         className={`grid shrink-0 place-items-center border-2 font-jp font-black leading-none transition-colors duration-150 ${sizeClass} ${
                           done
                             ? "animate-cell-pop border-gold bg-gold text-ink shadow-[0_3px_0_0_rgba(0,0,0,0.4)]"
+                            : close
+                              ? "border-cyan-100 bg-cyan-300 text-ink"
                             : wrong
                               ? "animate-wiggle border-flame bg-flame text-cream"
                               : cursor

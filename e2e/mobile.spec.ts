@@ -244,3 +244,21 @@ test("hiragana IME input completes katakana and mixed targets", async ({ page, c
     await expect(page.getByLabel("Kana input")).toHaveValue("");
   }
 });
+
+test("modifier feedback distinguishes ぼ from a typo before ぽ", async ({ page, context }) => {
+  await mockLeaderboard(context);
+  await page.route("**/data/words.json", route => route.fulfill({ json: [
+    { Spelling: "ぽん" }, { Spelling: "ねこ" },
+  ] }));
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await page.evaluate(() => { Math.random = () => 0.99; });
+  await startSprint(page, "Sora");
+  const field = page.getByLabel("Kana input");
+  const tile = page.locator("[data-kana-cell]").first();
+  for (const [input, state] of [["こ", "wrong"], ["ほ", "almost"], ["ぼ", "almost"], ["ぼん", "wrong"], ["ぽ", "done"]]) {
+    await field.fill(input);
+    await expect(tile).toHaveAttribute("data-state", state);
+    if (input === "ぼ") await expect(page.getByText("Tap ゛゜ again")).toBeVisible();
+  }
+  await expect(page.getByText("Tap ゛゜ again")).toHaveCount(0);
+});
