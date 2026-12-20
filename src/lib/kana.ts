@@ -13,9 +13,9 @@ const HIRAGANA_END = 0x3096; // ゖ
 const HIRAGANA_TO_KATAKANA_OFFSET = 0x60; // ァ - ぁ
 
 const RENDAKU_BASES =
-  "カキクケコサシスセソタチツテトハヒフヘホハヒフヘホバビブベボアイウエオヤユヨツウ";
+  "カキクケコサシスセソタチツテトハヒフヘホハヒフヘホバビブベボアイウエオヤユヨツウワカケ";
 const RENDAKU_MODIFIED =
-  "ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポパピプペポァィゥェォャュョッヴ";
+  "ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポパピプペポァィゥェォャュョッヴヮヵヶ";
 
 export function convertHiraganaToKatakana(char: string): string {
   if (char.length !== 1) return char;

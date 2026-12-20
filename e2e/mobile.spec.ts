@@ -248,7 +248,7 @@ test("hiragana IME input completes katakana and mixed targets", async ({ page, c
 test("modifier feedback distinguishes ぼ from a typo before ぽ", async ({ page, context }) => {
   await mockLeaderboard(context);
   await page.route("**/data/words.json", route => route.fulfill({ json: [
-    { Spelling: "ぽん" }, { Spelling: "ねこ" },
+    { Spelling: "ぽん" }, { Spelling: "もっと" }, { Spelling: "カップ" }, { Spelling: "ねこ" },
   ] }));
   await page.goto("/play", { waitUntil: "networkidle" });
   await page.evaluate(() => { Math.random = () => 0.99; });
@@ -258,7 +258,20 @@ test("modifier feedback distinguishes ぼ from a typo before ぽ", async ({ page
   for (const [input, state] of [["こ", "wrong"], ["ほ", "almost"], ["ぼ", "almost"], ["ぼん", "wrong"], ["ぽ", "done"]]) {
     await field.fill(input);
     await expect(tile).toHaveAttribute("data-state", state);
-    if (input === "ぼ") await expect(page.getByText("Tap ゛゜ again")).toBeVisible();
+    if (input === "ほ" || input === "ぼ") {
+      await expect(page.getByText(input === "ほ" ? "Tap ゛゜ twice" : "Tap ゛゜ once")).toBeVisible();
+      await expect(tile).toHaveClass(input === "ほ" ? /bg-cyan-500/ : /bg-cyan-300/);
+    }
   }
-  await expect(page.getByText("Tap ゛゜ again")).toHaveCount(0);
+  await expect(page.getByText("Tap ゛゜ once")).toHaveCount(0);
+  await field.fill("ぽん");
+  for (const [partial, complete] of [["もつ", "もっと"], ["かつ", "かっぷ"]]) {
+    await field.fill(partial);
+    const second = page.locator("[data-kana-cell]").nth(1);
+    await expect(second).toHaveAttribute("data-state", "almost");
+    await expect(second).toHaveClass(/bg-cyan-300/);
+    await expect(page.getByText("Tap 小 once")).toBeVisible();
+    await field.fill(complete);
+    await expect(page.getByText("Tap 小 once")).toHaveCount(0);
+  }
 });

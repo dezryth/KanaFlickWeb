@@ -176,9 +176,11 @@ export function GameScreen({
   const expected = targetChars[prefixLength];
   const almost = !isPaused && typedLength === prefixLength + 1 && Boolean(expected)
     && characterRequiresRendaku(typed, expected);
-  const modifierHint = almost && /[ばびぶべぼバビブベボ]/.test(typed)
-    ? "Tap ゛゜ again"
-    : "Tap modifier";
+  const twoTaps = almost && /[はひふへほハヒフヘホ]/.test(typed) && /[ぱぴぷぺぽパピプペポ]/.test(expected);
+  const modifierHint = /[ぁぃぅぇぉゃゅょっゎゕゖァィゥェォャュョッヮヵヶ]/.test(expected)
+    ? "Tap 小 once"
+    : twoTaps ? "Tap ゛゜ twice" : "Tap ゛゜ once";
+  const modifierColor = twoTaps ? "bg-cyan-500" : "bg-cyan-300";
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -255,7 +257,7 @@ export function GameScreen({
                   </span>
                 </div>
                 {almost ? (
-                  <span role="status" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan-200 px-2.5 py-1 text-xs font-bold text-ink">
+                  <span role="status" className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-xs font-bold text-ink ${modifierColor}`}>
                     <span className="font-jp">{typed} → {expected}</span>
                     {modifierHint}
                   </span>
@@ -301,7 +303,7 @@ export function GameScreen({
                           done
                             ? "animate-cell-pop border-gold bg-gold text-ink shadow-[0_3px_0_0_rgba(0,0,0,0.4)]"
                             : close
-                              ? "border-cyan-100 bg-cyan-300 text-ink"
+                              ? `border-cyan-100 text-ink ${modifierColor}`
                             : wrong
                               ? "animate-wiggle border-flame bg-flame text-cream"
                               : cursor
