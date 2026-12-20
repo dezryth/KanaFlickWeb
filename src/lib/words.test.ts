@@ -1,3 +1,4 @@
+import { matchScript } from "./kana";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,15 @@ describe("word dictionary", () => {
     expect(words).toHaveLength(WORD_COUNT);
     expect(words[0]).toMatchObject({ spelling: "ラジオカセット", isKatakana: true, definition: "radio cassette player" });
     expect(words.find((w) => w.word === "愛")).toMatchObject({ spelling: "あい", definition: "love" });
+  });
+
+  it("accepts hiragana for every katakana and mixed dictionary prompt", () => {
+    for (const { spelling } of normalizeWords(raw)) {
+      if (!/[ァ-ヶ]/.test(spelling)) continue;
+      const reading = spelling.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      expect(matchScript(reading, spelling)).toBe(spelling);
+      expect(matchScript(reading.normalize("NFD"), spelling)).toBe(spelling);
+    }
   });
 
   it("keeps every prompt typeable on a Japanese flick keyboard", () => {

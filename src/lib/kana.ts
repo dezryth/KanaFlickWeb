@@ -37,6 +37,10 @@ function isKatakanaLike(char: string): boolean {
  * the target uses katakana (or ー). Everything else is left as typed.
  */
 export function matchScript(input: string, target: string): string {
+  // Compose IME marks before indexing. Restrict compatibility folding to
+  // half-width kana so unrelated symbols cannot expand into whole words.
+  input = input.replace(/[ｦ-ﾟ]+/g, kana => kana.normalize("NFKC"))
+    .replace(/゛/g, "\u3099").replace(/゜/g, "\u309a").normalize("NFC");
   const length = Math.min(input.length, target.length);
   let result = "";
   for (let i = 0; i < length; i++) {

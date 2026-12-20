@@ -229,3 +229,18 @@ test("standalone Save sends only the PNG to the native sheet", async ({ page }) 
   await page.getByRole("button", { name: "Save result image" }).tap();
   await expect(page.locator("body")).toHaveAttribute("data-saved", "files/image/png");
 });
+
+test("hiragana IME input completes katakana and mixed targets", async ({ page, context }) => {
+  await mockLeaderboard(context);
+  await page.route("**/data/words.json", route => route.fulfill({ json: [
+    { Spelling: "ラジオカセット", IsKatakana: true }, { Spelling: "コピーする" }, { Spelling: "ねこ" },
+  ] }));
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await page.evaluate(() => { Math.random = () => 0.99; });
+  await startSprint(page, "Sora");
+  for (const [index, reading] of ["らじおかせっと", "こひ\u309aーする"].entries()) {
+    for (const char of reading) await page.keyboard.insertText(char);
+    await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", String(index + 1), { timeout: 1500 });
+    await expect(page.getByLabel("Kana input")).toHaveValue("");
+  }
+});

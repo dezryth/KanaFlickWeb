@@ -167,7 +167,7 @@ export function GameScreen({
   const target = word.spelling;
   const hasKanji = Boolean(word.word);
   const prefixLength = snapshot.prefixLength;
-  const rawLength = snapshot.rawInput.length;
+  const typedLength = snapshot.convertedInput.length;
   const isPaused = snapshot.phase === "paused";
   const targetChars = Array.from(target);
 
@@ -271,7 +271,7 @@ export function GameScreen({
                 >
                   {targetChars.map((char, index) => {
                     const done = index < prefixLength;
-                    const wrong = !done && index < rawLength;
+                    const wrong = !done && index < typedLength;
                     const shown = char;
                     const cursor = !done && !wrong && index === prefixLength && snapshot.phase === "playing";
                     const sizeClass = hasKanji
