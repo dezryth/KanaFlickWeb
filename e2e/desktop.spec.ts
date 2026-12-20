@@ -245,6 +245,8 @@ test("60-kana sprint with native keyboard → synced result card → share metad
   await share.goto(`/r/${code}`);
   await expect(share.getByRole("heading", { level: 1, name: /Scott hit .* rank\./ })).toBeVisible();
   await expect(share.locator("article[aria-label*=\"Scott's KanaFlick result card\"]")).toBeVisible();
+  await expect(share.getByText("Global #42 · Japan #7", { exact: true })).toBeVisible();
+  await expect(share.getByText(/Leaderboard positions as of \d{4}-\d{2}-\d{2} UTC/)).toBeVisible();
   const meta = await share.evaluate(() => ({
     title: document.title,
     ogImage: document.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? "",

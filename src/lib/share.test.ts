@@ -102,3 +102,10 @@ describe("share codes", () => {
     expect(buildShareText({ cpm: 132, seconds: 27.2, grade: "S" })).toContain("S rank");
   });
 });
+
+it("preserves dated standings with and without a country", () => {
+  for (const ranks of [{ global: 100000 }, { global: 42, country: { code: "JP", rank: 7 } }]) {
+    const code = encodeShareCode({ ...SAMPLE_RESULT, ranks, date: "2026-12-20" });
+    expect(decodeShareCode(code)).toMatchObject({ version: 2, ranks, date: "2026-12-20" });
+  }
+});

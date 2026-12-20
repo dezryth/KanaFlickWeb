@@ -29,10 +29,11 @@ import { copyText } from "@/lib/clipboard";
 import { buildSocialTargets } from "@/lib/social";
 import { encourageUser, formatCpm, gradeForSpeed, nextGradeForSpeed } from "@/lib/ranks";
 import type { RunResult, SessionMode } from "@/lib/session";
-import { buildShareText, DEFAULT_NICKNAME, encodeShareCode, sanitizeNickname, type Rival } from "@/lib/share";
+import { buildShareText, DEFAULT_NICKNAME, encodeShareCode, sanitizeNickname, type Rival, type CardRanks } from "@/lib/share";
 import { type CpmRecord, type RecordStatus } from "@/lib/storage";
 
 export interface FinishedRun {
+  ranks?: CardRanks;
   result: RunResult;
   recordStatus: RecordStatus | null;
   records: CpmRecord[];
@@ -228,9 +229,10 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
         seconds,
         words: result.wordsCompleted,
         kana: result.completedChars,
+        ranks: run.ranks,
         date: run.date.slice(0, 10),
       }),
-    [displayName, result.completedChars, result.cpm, result.wordsCompleted, run.date, seconds],
+    [displayName, result.completedChars, result.cpm, result.wordsCompleted, run.date, run.ranks, seconds],
   );
 
   const shareUrl = `${origin || "https://kanaflick.com"}/r/${code}`;
@@ -399,6 +401,8 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
             </div>
 
             <ShareCardArt
+              ranks={run.ranks}
+              date={run.date.slice(0, 10)}
               name={displayName}
               cpm={result.cpm}
               grade={result.grade}

@@ -1,6 +1,10 @@
 import { formatCpm } from "@/lib/ranks";
 
+import { cardRankLine, type CardRanks } from "@/lib/share";
+
 interface ShareCardArtProps {
+  ranks?: CardRanks;
+  date?: string;
   name: string;
   cpm: number;
   grade: string;
@@ -18,7 +22,7 @@ interface ShareCardArtProps {
  * units so the same markup looks right from 300 px wide up to a full hero.
  * (The OG image route paints a pixel-identical sibling with Satori.)
  */
-export function ShareCardArt({ name, cpm, grade, seconds, kana, words, urlLabel = "kanaflick.com", className = "" }: ShareCardArtProps) {
+export function ShareCardArt({ ranks, date, name, cpm, grade, seconds, kana, words, urlLabel = "kanaflick.com", className = "" }: ShareCardArtProps) {
   return (
     <article
       aria-label={`${name}'s KanaFlick result card: ${grade} rank with ${formatCpm(cpm)} CPM`}
@@ -92,10 +96,15 @@ export function ShareCardArt({ name, cpm, grade, seconds, kana, words, urlLabel 
                 </div>
               ))}
             </div>
-            <p className="mt-[1.5cqw] flex items-center gap-[0.8cqw] text-[1.55cqw] font-semibold text-ink/65">
+            {ranks && date ? (
+              <div className="mt-[1.2cqw] leading-tight">
+                <p className="font-display text-[2.35cqw] font-extrabold text-flame">{cardRankLine(ranks)}</p>
+                <p className="text-[1.65cqw] font-semibold text-ink/75">Leaderboard positions as of {date} UTC</p>
+              </div>
+            ) : <p className="mt-[1.5cqw] flex items-center gap-[0.8cqw] text-[1.55cqw] font-semibold text-ink/65">
               <span className="font-display font-extrabold text-flame">Think you can flick faster?</span>
               <span className="truncate">→ {urlLabel}</span>
-            </p>
+            </p>}
           </div>
         </div>
 

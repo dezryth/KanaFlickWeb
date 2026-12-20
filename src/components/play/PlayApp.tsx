@@ -504,7 +504,14 @@ export function PlayApp({ rival }: PlayAppProps) {
 
         setRecords(nextRecords);
         setStats(loadStats());
-        setFinishedRun({ result: finishedResult, recordStatus, records: nextRecords, date: now.toISOString() });
+        const standings = syncOutcome.kind === "synced" ? syncOutcome.standings : undefined;
+        setFinishedRun({
+          result: finishedResult, recordStatus, records: nextRecords, date: now.toISOString(),
+          ranks: standings && {
+            global: standings.global.rank,
+            country: standings.country && { code: standings.country.code, rank: standings.country.rank },
+          },
+        });
         setSprintOutcome(syncOutcome);
         if (syncOutcome.kind === "synced") setBoardVersion((value) => value + 1);
         setScreen("results");

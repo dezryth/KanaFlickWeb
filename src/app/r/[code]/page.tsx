@@ -6,7 +6,7 @@ import { Logo } from "@/components/site/Logo";
 import { ShareCardArt } from "@/components/share/ShareCardArt";
 import { ShareResultActions } from "@/components/share/ShareResultActions";
 import { formatCpm } from "@/lib/ranks";
-import { buildShareText, challengeHref, decodeShareCode, sharePath } from "@/lib/share";
+import { buildShareText, cardRankLine, challengeHref, decodeShareCode, sharePath } from "@/lib/share";
 
 interface SharePageProps {
   params: Promise<{ code: string }>;
@@ -31,7 +31,8 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
   const title = `${payload.name} hit ${payload.grade} rank — ${formatCpm(payload.cpm)} CPM`;
   const socialTitle = `${title} on KanaFlick`;
   const description = `${payload.name} typed ${payload.kana} kana in ${payload.seconds.toFixed(1)}s — ${formatCpm(payload.cpm)} CPM in the free 60-kana KanaFlick sprint. Think you can flick faster? Play for free and beat their score.`;
-  const imageAlt = `${payload.name}'s KanaFlick result card: Grade ${payload.grade}, ${formatCpm(payload.cpm)} CPM in ${payload.seconds.toFixed(1)}s. Think you can flick faster?`;
+  const ranks = payload.ranks ? ` ${cardRankLine(payload.ranks)} as of ${payload.date} UTC.` : "";
+  const imageAlt = `${payload.name}'s KanaFlick result card: Grade ${payload.grade}, ${formatCpm(payload.cpm)} CPM in ${payload.seconds.toFixed(1)}s.${ranks} Think you can flick faster?`;
 
   return {
     title,
@@ -128,6 +129,8 @@ export default async function SharePage({ params }: SharePageProps) {
 
         <div className="mt-9 w-full max-w-3xl">
           <ShareCardArt
+            ranks={payload.ranks}
+            date={payload.date}
             name={payload.name}
             cpm={payload.cpm}
             grade={grade}

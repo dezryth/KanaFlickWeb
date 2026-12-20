@@ -8,7 +8,7 @@ import { formatCpm, gradeForSpeed, RANK_GRADES } from "./ranks";
  * codes without a migration.
  *
  * Binary layout (big-endian):
- *   0      version (1)
+ *   0      version (1 or 2)
  *   1      grade index in RANK_GRADES (0 = S … 9 = F)
  *   2..3   CPM × 10          (uint16)
  *   4..5   seconds × 10      (uint16)
@@ -17,6 +17,7 @@ import { formatCpm, gradeForSpeed, RANK_GRADES } from "./ranks";
  *   8..9   days since 2024-01-01 (uint16)
  *   10     name length in UTF-8 bytes (uint8)
  *   11..   name bytes
+ *   v2 only: global and country ranks (uint32 each), country (2 ASCII bytes); zero for unknown
  *   last   checksum (sum of all previous bytes mod 256)
  *
  * The grade is stored alongside the rounded CPM because the ladder uses the
@@ -29,9 +30,20 @@ export const DEFAULT_NICKNAME = "Kana Flicker";
 const MAX_NAME_BYTES = 72;
 const DAY_MS = 86_400_000;
 const DAY_EPOCH = Date.UTC(2024, 0, 1);
-const VERSION = 1;
+export interface CardRanks {
+  global: number;
+  country?: { code: string; rank: number };
+}
+
+export function cardRankLine(ranks: CardRanks): string {
+  const local = ranks.country;
+  const name = local && new Intl.DisplayNames(["en"], { type: "region" }).of(local.code);
+  const country = local ? ` · ${name && name.length <= 16 ? name : local.code} #${local.rank}` : "";
+  return `Global #${ranks.global}${country}`;
+}
 
 export interface ShareResultInput {
+  ranks?: CardRanks;
   name?: string;
   cpm: number;
   seconds: number;
@@ -42,7 +54,8 @@ export interface ShareResultInput {
 }
 
 export interface SharePayload {
-  version: 1;
+  version: 1 | 2;
+  ranks?: CardRanks;
   name: string;
   /** One-decimal CPM as displayed on the card. */
   cpm: number;
@@ -132,8 +145,8 @@ export function encodeShareCode(input: ShareResultInput, now: Date = new Date())
   const day = dateToDayIndex(input.date, now);
   const gradeIndex = Math.max(0, RANK_GRADES.findIndex((rank) => rank.grade === gradeForSpeed(input.cpm).grade));
 
-  const bytes = new Uint8Array(11 + nameBytes.length + 1);
-  bytes[0] = VERSION;
+  const bytes = new Uint8Array(11 + nameBytes.length + (input.ranks ? 10 : 0) + 1);
+  bytes[0] = input.ranks ? 2 : 1;
   bytes[1] = gradeIndex;
   bytes[2] = (cpmTenths >> 8) & 0xff;
   bytes[3] = cpmTenths & 0xff;
@@ -145,6 +158,16 @@ export function encodeShareCode(input: ShareResultInput, now: Date = new Date())
   bytes[9] = day & 0xff;
   bytes[10] = nameBytes.length;
   bytes.set(nameBytes, 11);
+  if (input.ranks) {
+    const view = new DataView(bytes.buffer, 11 + nameBytes.length);
+    view.setUint32(0, input.ranks.global);
+    const local = input.ranks.country;
+    if (local) {
+      view.setUint32(4, local.rank);
+      view.setUint8(8, local.code.charCodeAt(0));
+      view.setUint8(9, local.code.charCodeAt(1));
+    }
+  }
 
   let sum = 0;
   for (let i = 0; i < bytes.length - 1; i++) sum = (sum + bytes[i]) & 0xff;
@@ -156,7 +179,8 @@ export function encodeShareCode(input: ShareResultInput, now: Date = new Date())
 export function decodeShareCode(code: string): SharePayload | null {
   const bytes = base64UrlToBytes(code);
   if (!bytes || bytes.length < 13) return null;
-  if (bytes[0] !== VERSION) return null;
+  const version = bytes[0];
+  if (version !== 1 && version !== 2) return null;
 
   let sum = 0;
   for (let i = 0; i < bytes.length - 1; i++) sum = (sum + bytes[i]) & 0xff;
@@ -171,7 +195,16 @@ export function decodeShareCode(code: string): SharePayload | null {
   const day = (bytes[8] << 8) | bytes[9];
   const nameLength = bytes[10];
   if (nameLength === 0 || nameLength > MAX_NAME_BYTES) return null;
-  if (bytes.length !== 11 + nameLength + 1) return null;
+  if (bytes.length !== 11 + nameLength + (version === 2 ? 10 : 0) + 1) return null;
+  let ranks: CardRanks | undefined;
+  if (version === 2) {
+    const view = new DataView(bytes.buffer, 11 + nameLength);
+    const global = view.getUint32(0);
+    const rank = view.getUint32(4);
+    const code = String.fromCharCode(view.getUint8(8), view.getUint8(9));
+    if (!global || (rank ? !/^[A-Z]{2}$/.test(code) : view.getUint16(8) !== 0)) return null;
+    ranks = { global, country: rank ? { rank, code } : undefined };
+  }
   if (cpmTenths === 0 || timeTenths === 0 || words === 0 || kana < 60) return null;
 
   let decodedName: string;
@@ -183,7 +216,8 @@ export function decodeShareCode(code: string): SharePayload | null {
   const name = sanitizeNickname(decodedName);
 
   return {
-    version: 1,
+    version,
+    ranks,
     name,
     cpm: cpmTenths / 10,
     seconds: timeTenths / 10,

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { formatCpm } from "./ranks";
-import type { SharePayload } from "./share";
+import { cardRankLine, type SharePayload } from "./share";
 
 /**
  * Dynamic Open Graph images. The heavy visual backdrop is a pre-rendered PNG
@@ -276,6 +276,8 @@ export async function renderHomeOg(): Promise<ImageResponse> {
 }
 
 export interface ResultOgInput {
+  ranks?: SharePayload["ranks"];
+  date?: string;
   name: string;
   cpm: number;
   seconds: number;
@@ -327,7 +329,12 @@ export async function renderResultOg(input: ResultOgInput): Promise<ImageRespons
               <Stat label="KANA" value={String(input.kana)} />
               <Stat label="WORDS" value={String(input.words)} />
             </div>
-            <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
+            {input.ranks && input.date ? (
+              <div style={{ display: "flex", flexDirection: "column", marginTop: 14, fontFamily: "Bricolage" }}>
+                <div style={{ display: "flex", fontSize: 28, fontWeight: 800, color: FLAME }}>{cardRankLine(input.ranks)}</div>
+                <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: INK }}>Leaderboard positions as of {input.date} UTC · kanaflick.com</div>
+              </div>
+            ) : <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
               <div style={{ display: "flex", alignItems: "center", fontFamily: "Bricolage", fontWeight: 500, fontSize: 22, color: "rgba(23,32,58,0.66)" }}>
                 <span style={{ fontWeight: 800, color: FLAME }}>Think you can flick faster?</span>
                 <span style={{ marginLeft: 10 }}>→ kanaflick.com</span>
@@ -337,7 +344,7 @@ export async function renderResultOg(input: ResultOgInput): Promise<ImageRespons
                   kanaflick.com/r/{input.shareCode}
                 </div>
               ) : null}
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -352,6 +359,8 @@ export function resultOgFromPayload(payload: SharePayload | null, shareCode?: st
   if (!payload) return { name: "Kana Flicker", cpm: 128.4, seconds: 28, kana: 62, words: 16, grade: "A+" };
   return {
     name: payload.name,
+    ranks: payload.ranks,
+    date: payload.date,
     cpm: payload.cpm,
     seconds: payload.seconds,
     kana: payload.kana,
