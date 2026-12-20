@@ -1,0 +1,126 @@
+import { expect, test } from "@playwright/test";
+import {
+  flickKey,
+  isOnResultsPage,
+  mockLeaderboard,
+  readShareCode,
+  readTarget,
+  startSprint,
+  typeCurrentWordWithKeyboard,
+} from "./helpers";
+
+test("mobile landing: no horizontal overflow, vertical demo flicks do not scroll", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: /Flick kana\.\s*Chase the sun\./ })).toBeVisible();
+
+  const widths = await page.evaluate(() => {
+    // Decorative absolutely-positioned art may extend past a clipped section;
+    // what matters is that real content stays inside the viewport.
+    const competeContent = [...document.querySelectorAll("#compete .site-container > *")].map((el) => Math.round(el.getBoundingClientRect().right));
+    return {
+      scroll: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      competeContentRight: Math.max(...competeContent),
+    };
+  });
+  expect(widths.scroll).toBeLessThanOrEqual(widths.viewport + 1);
+  expect(widths.competeContentRight).toBeLessThanOrEqual(widths.viewport);
+
+  // The only interactive pad on the landing page is the clearly optional sandbox.
+  await page.locator("#flick-pad").scrollIntoViewIfNeeded();
+  await expect(page.getByText("Interactive demo", { exact: true })).toBeVisible();
+  await flickKey(page, "ka", "left"); // き
+  await flickKey(page, "ya", "right"); // よ
+  await flickKey(page, "small", "tap"); // ょ
+  await flickKey(page, "a", "up"); // う
+  await expect(page.locator("#flick-pad output")).toHaveText("きょう");
+
+  const key = page.locator('[data-flick-key="ka"]');
+  await key.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(key).toHaveCSS("touch-action", "none");
+  const session = await page.context().newCDPSession(page);
+  const box = (await key.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const scroll = await page.evaluate(() => window.scrollY);
+  for (const dy of [-45, 45]) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + dy }] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  await expect(page.locator("#flick-pad output")).toHaveText("きょうくこ");
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  await page.locator("#install").scrollIntoViewIfNeeded();
+  const installOverflow = await page.evaluate(() => {
+    const section = document.querySelector("#install");
+    return section ? section.scrollWidth - section.clientWidth : 0;
+  });
+  expect(installOverflow).toBeLessThanOrEqual(1);
+});
+
+test("mobile 60-kana sprint: native keyboard only, synced results share", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(180_000);
+  const board = await mockLeaderboard(context);
+  await page.goto("/play?mode=ranked");
+  await expect(page.getByRole("heading", { level: 1, name: /Sixty kana/i })).toBeVisible();
+  await page.waitForTimeout(400);
+
+  await expect(page.getByRole("button", { name: /start 60-kana sprint/i })).toBeDisabled();
+
+  await startSprint(page, "Mika");
+
+  // Starting a run focuses the capture field inside the tap: the native
+  // iOS/Android keyboard opens and no in-page pad is rendered.
+  await expect(page.locator("input[aria-label='Kana input']")).toBeFocused();
+  await expect(page.locator("input[aria-label='Kana input']")).toHaveAttribute("inputmode", "text");
+  await expect(page.locator("[data-flick-key]")).toHaveCount(0);
+
+  // Finish the first word through the native keyboard path.
+  const firstTarget = await readTarget(page);
+  await typeCurrentWordWithKeyboard(page);
+  await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", "1");
+  await expect(page.locator("input[aria-label='Kana input']")).toBeFocused();
+
+
+  // Finish the sprint with the native keyboard, at a human-scale pace so the
+  // CPM stays in challenge-link range (< 500).
+  let words = 1;
+  for (let i = 0; i < 80; i++) {
+    if (await isOnResultsPage(page)) break;
+    const target = await readTarget(page);
+    await typeCurrentWordWithKeyboard(page);
+    words += 1;
+    if (await isOnResultsPage(page)) break;
+    await page.waitForTimeout(Math.max(650, target.length * 165));
+  }
+  expect(words).toBeGreaterThanOrEqual(6);
+  expect(firstTarget.length).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: /your result card/i })).toBeVisible();
+  expect(board.starts).toEqual(["Mika"]);
+  expect(board.finishes).toHaveLength(1);
+  await expect(page.getByText("Score saved to the leaderboard.")).toBeVisible();
+
+  // Result screen is responsive (no overflow) and yields a short share code
+  // whose challenge link is accepted by the lobby.
+  const resultOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(resultOverflow).toBeLessThanOrEqual(1);
+  const code = await readShareCode(page);
+  expect(code.length).toBeLessThan(45);
+
+  const share = await context.newPage();
+  await share.goto(`/r/${code}`);
+  await expect(share.getByRole("heading", { level: 1, name: /Mika hit .* rank\./ })).toBeVisible();
+  await expect(share.locator("article[aria-label*=\"Mika's KanaFlick result card\"]")).toBeVisible();
+  const challenge = share.getByRole("link", { name: /Beat Mika's .* CPM/i });
+  const href = await challenge.getAttribute("href");
+  expect(href).toMatch(/^\/play\?mode=ranked&vs=\d+\.\d&name=Mika$/);
+  await challenge.click();
+  await share.waitForURL(/\/play\?mode=ranked&vs=/);
+  await expect(share.getByText(/Challenge from Mika/i)).toBeVisible();
+  await expect(share.getByText(/Target: \d+\.\d/)).toBeVisible();
+  await startSprint(share, "Challenger");
+  await expect(share.locator("input[aria-label='Kana input']")).toBeFocused();
+});
