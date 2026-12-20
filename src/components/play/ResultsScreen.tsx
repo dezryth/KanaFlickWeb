@@ -425,8 +425,8 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                   {canNativeShare ? <Share2 className="size-4" aria-hidden /> : copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                   {canNativeShare ? "Share result" : copied ? "Link copied!" : "Copy result link"}
                 </button>
-                <div className="grid grid-cols-2 gap-2.5 sm:flex">
-                  <button
+                <div className={canNativeShare ? "grid grid-cols-2 gap-2.5 sm:flex" : "grid sm:flex"}>
+                  {canNativeShare && <button
                     type="button"
                     onClick={copyLink}
                     aria-label="Copy result link"
@@ -435,7 +435,7 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                   >
                     {copied ? <Check className="size-4 text-moss" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                     <span className="sm:sr-only">{copied ? "Copied!" : "Copy link"}</span>
-                  </button>
+                  </button>}
                   <a
                     href={imagePath}
                     download={imageFilename}
