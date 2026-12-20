@@ -15,4 +15,4 @@ The browser suite uses Google Chrome and starts a production build on port 3100.
 
 For dictionary fixes, include the spelling, reading, English meaning and a reference. Avoid importing third-party lists without clear redistribution terms.
 
-By submitting code you agree to license your contribution under the project’s MIT license.
+By submitting a contribution, you agree to license code under [MIT](LICENSE) and dictionary entries or corrections under [CC BY 4.0](public/data/LICENSE.txt).

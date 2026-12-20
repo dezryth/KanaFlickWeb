@@ -62,4 +62,12 @@ Keep production secrets out of pull request workflows. Test the leaderboard and 
 
 Found a strange reading, a missing definition or an input bug on your phone? [Open an issue](https://github.com/dezryth/kanaflickweb/issues/new/choose) or read the [contribution guide](CONTRIBUTING.md). Report vulnerabilities [privately](SECURITY.md).
 
-Created by [Scott R. Christian](https://scottrchristian.com). The application code is [MIT licensed](LICENSE). See [asset notices](NOTICE.md) for the dictionary, branding, artwork and fonts.
+Created by [Scott R. Christian](https://scottrchristian.com).
+
+## License
+
+- Application code — [MIT](LICENSE)
+- [Japanese vocabulary dictionary](public/data/words.json) — [CC BY 4.0](public/data/LICENSE.txt), with attribution to Scott R. Christian
+- KanaFlick branding, logo, original artwork and screenshots — all rights reserved
+
+See [asset notices](NOTICE.md) for attribution instructions and font licenses.
