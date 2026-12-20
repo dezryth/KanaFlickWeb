@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { KanaSession } from "@/lib/session";
 import type { WordEntry } from "@/lib/words";
 import { CaptureInputController, type CaptureField } from "./captureInput";
@@ -21,9 +21,6 @@ function setup(spellings: string[] = ["ひかり", "ひかり", "そら"]) {
   return { session, field, controller };
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("CaptureInputController", () => {
   it("clears the field after a normal (non-composing) word completion", () => {
@@ -38,7 +35,6 @@ describe("CaptureInputController", () => {
 
   it("strips a stale composition replay before compositionend", () => {
     const { session, field, controller } = setup();
-    controller.handleCompositionStart();
     field.value = "ひかり";
     expect(controller.handleInput(field, session)).toBe("key");
     expect(session.getSnapshot().wordsCompleted).toBe(1);
@@ -54,9 +50,7 @@ describe("CaptureInputController", () => {
   });
 
   it("ignores the committed replay after compositionend, then accepts new input", () => {
-    vi.useFakeTimers();
     const { session, field, controller } = setup();
-    controller.handleCompositionStart();
     field.value = "ひかり";
     controller.handleInput(field, session);
 
@@ -72,9 +66,6 @@ describe("CaptureInputController", () => {
     expect(session.getSnapshot().wordsCompleted).toBe(1);
     expect(session.getSnapshot().rawInput).toBe("");
 
-    // The suppression expires so the next real keypress is processed.
-    vi.advanceTimersByTime(1);
-    controller.handleCompositionStart();
     field.value = "そ";
     expect(controller.handleInput(field, session)).toBe("key");
     expect(session.getSnapshot().rawInput).toBe("そ");
@@ -83,7 +74,6 @@ describe("CaptureInputController", () => {
 
   it("keeps input typed after a completed word inside the same composition", () => {
     const { session, field, controller } = setup(["ひかり", "そら"]);
-    controller.handleCompositionStart();
     field.value = "ひかり";
     controller.handleInput(field, session);
     expect(session.getSnapshot().wordsCompleted).toBe(1);
@@ -100,16 +90,12 @@ describe("CaptureInputController", () => {
     expect(field.value).toBe("");
   });
 
-  it("resets replay guards when a new composition starts", () => {
-    vi.useFakeTimers();
+  it("accepts a different first kana after a commit", () => {
     const { session, field, controller } = setup();
-    controller.handleCompositionStart();
     field.value = "ひかり";
     controller.handleInput(field, session);
     controller.handleCompositionEnd(field);
 
-    // A real new composition arrives before the async guard timer runs.
-    controller.handleCompositionStart();
     field.value = "そ";
     expect(controller.handleInput(field, session)).toBe("key");
     expect(session.getSnapshot().rawInput).toBe("そ");
@@ -117,7 +103,6 @@ describe("CaptureInputController", () => {
 
   it("handles both pre-commit replay and a fresh key immediately after commit", () => {
     const { session, field, controller } = setup();
-    controller.handleCompositionStart();
     field.value = "ひかり";
     controller.handleInput(field, session);
     field.value = "ひかり";
@@ -129,5 +114,17 @@ describe("CaptureInputController", () => {
     controller.handleInput(field, session);
     expect(session.getSnapshot().rawInput).toBe("ひ");
     expect(session.getSnapshot().wordsCompleted).toBe(1);
+  });
+
+  it("preserves a shared first kana and a genuine typo on the new field", () => {
+    const { session, field, controller } = setup(["す", "すいみん"]);
+    field.value = "す";
+    controller.handleInput(field, session);
+    const next = { value: "す" };
+    controller.handleInput(next, session);
+    expect(session.getSnapshot().rawInput).toBe("す");
+    next.value = "すあ";
+    controller.handleInput(next, session);
+    expect(session.getSnapshot().rawInput).toBe("すあ");
   });
 });

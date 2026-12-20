@@ -144,3 +144,37 @@ test("mobile menu fills the visible area and scrolls in landscape", async ({ pag
   await expect(menu).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
 });
+
+test("a delayed Japanese preedit on the NEW field leaves 睡眠 ready without backspace", async ({ page, context }) => {
+  await mockLeaderboard(context);
+  await page.route("**/data/words.json", route => route.fulfill({ json: [
+    { Spelling: "ありがとう" }, { Spelling: "ともだち" }, { Word: "睡眠", Spelling: "すいみん" }, { Spelling: "ねこ" },
+  ] }));
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await page.evaluate(() => { Math.random = () => 0.99; });
+  await startSprint(page, "Sora");
+  await typeCurrentWordWithKeyboard(page);
+  const field = page.getByLabel("Kana input");
+  const preedit = async (value: string) => field.evaluate((el, text) => {
+    const input = el as HTMLInputElement;
+    input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    input.value = text;
+    input.dispatchEvent(new InputEvent("input", {
+      bubbles: true, data: text, isComposing: true, inputType: "insertCompositionText",
+    }));
+  }, value);
+  await preedit("ともだち");
+  await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", "2");
+  await expect(field).toBeFocused();
+  await page.waitForTimeout(150);
+  await preedit("ともだち");
+  await expect(page.locator("[data-kana-cell][data-state=wrong]")).toHaveCount(0, { timeout: 800 });
+  await expect(field).toHaveValue("");
+  for (const part of ["す", "すい", "すいみ", "すいみん"]) {
+    await preedit("ともだち" + part);
+    if (part !== "すいみん") await expect(field).toHaveValue(part);
+  }
+  await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", "3");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+});

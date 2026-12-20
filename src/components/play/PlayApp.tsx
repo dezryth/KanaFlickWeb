@@ -197,7 +197,6 @@ export function PlayApp({ rival }: PlayAppProps) {
     const field = fields.current.get(activeField.current);
     if (!field) return;
     if (syncValue !== undefined) {
-      capture.current?.reset();
       field.value = syncValue;
     }
     try {
@@ -215,12 +214,6 @@ export function PlayApp({ rival }: PlayAppProps) {
     if (!field) return;
     if (clear) field.value = "";
     field.blur();
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      capture.current?.dispose();
-    };
   }, []);
 
   /** Called by GameScreen when a word is tapped or a run resumes. */
@@ -715,9 +708,6 @@ export function PlayApp({ rival }: PlayAppProps) {
           enterKeyHint="done"
           tabIndex={-1}
           maxLength={64}
-          onCompositionStart={() => {
-            if (id === activeField.current) capture.current?.handleCompositionStart();
-          }}
           onCompositionEnd={(event) => {
             if (id === activeField.current) capture.current?.handleCompositionEnd(event.currentTarget);
           }}
