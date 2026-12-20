@@ -34,4 +34,13 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
     ON leaderboard_sprints (player_id, issued_at DESC)`,
   `CREATE INDEX IF NOT EXISTS leaderboard_sprints_issued_idx
     ON leaderboard_sprints (issued_at)`,
+  `CREATE TABLE IF NOT EXISTS leaderboard_country_scores (
+    player_id TEXT NOT NULL REFERENCES leaderboard_players(id) ON DELETE CASCADE,
+    country TEXT NOT NULL,
+    best_cpm DOUBLE PRECISION NOT NULL CHECK (best_cpm > 0),
+    best_at BIGINT NOT NULL,
+    PRIMARY KEY (country, player_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS leaderboard_country_rank_idx
+    ON leaderboard_country_scores (country, best_cpm DESC, best_at ASC)`,
 ];

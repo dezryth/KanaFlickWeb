@@ -171,6 +171,9 @@ export function PlayApp({ rival }: PlayAppProps) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [leaderboardStatus, setLeaderboardStatus] = useState<LeaderboardStatus>("loading");
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [country, setCountry] = useState("");
+  const [countries, setCountries] = useState<string[]>([]);
+  const [localCountry, setLocalCountry] = useState<string>();
   const [boardVersion, setBoardVersion] = useState(0);
   const [online, setOnline] = useState(true);
 
@@ -294,7 +297,11 @@ export function PlayApp({ rival }: PlayAppProps) {
   /* Leaderboard: top scores from the backend. */
   useEffect(() => {
     let alive = true;
-    getLeaderboard()
+    getLeaderboard(country, (codes, local) => {
+      if (!alive) return;
+      setLocalCountry(local);
+      setCountries([...new Set([local, country, ...codes].filter((code): code is string => Boolean(code)))]);
+    })
       .then((rows) => {
         if (!alive) return;
         const clean = rows
@@ -312,7 +319,7 @@ export function PlayApp({ rival }: PlayAppProps) {
     return () => {
       alive = false;
     };
-  }, [boardVersion]);
+  }, [boardVersion, country]);
 
   /** A paused sprint must never be submitted to the leaderboard. */
   const forfeitRankForPause = useCallback(() => {
@@ -641,6 +648,10 @@ export function PlayApp({ rival }: PlayAppProps) {
             onUsernameChange={handleNicknameChange}
             usernameError={usernameError}
             online={online}
+            region={{ country, countries, localCountry, select: code => {
+              setCountry(code);
+              setLeaderboardStatus("loading");
+            } }}
             leaderboard={leaderboard}
             leaderboardStatus={leaderboardStatus}
             leaderboardError={leaderboardError}

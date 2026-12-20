@@ -281,8 +281,9 @@ export async function typeCurrentWordWithPad(page: Page): Promise<void> {
 
 /** Extracts the share code from the result page's save-image link. */
 export async function readShareCode(page: Page): Promise<string> {
-  const href = await page.locator("a[href*='/opengraph-image']").first().getAttribute("href");
+  const image = page.locator("a[href*='/opengraph-image'], dialog img[src*='/opengraph-image']").first();
+  const href = await image.evaluate(el => el.getAttribute("href") ?? el.getAttribute("src"));
   const code = href?.match(/\/r\/([^/]+)\/opengraph-image/)?.[1];
-  expect(code, "share code in save-image link").toBeTruthy();
+  expect(code, "share code in result image URL").toBeTruthy();
   return code as string;
 }

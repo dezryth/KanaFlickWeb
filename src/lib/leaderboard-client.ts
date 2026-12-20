@@ -20,7 +20,7 @@ export interface LeaderboardRow {
 export interface LeaderboardClient {
   startSprint(name: string): Promise<string>;
   finishSprint(token: string, cpm: number): Promise<void>;
-  getLeaderboard(): Promise<LeaderboardRow[]>;
+  getLeaderboard(country?: string, regions?: (codes: string[], local?: string) => void): Promise<LeaderboardRow[]>;
 }
 
 export interface LeaderboardClientOptions {
@@ -82,8 +82,8 @@ export function createLeaderboardClient(options: LeaderboardClientOptions = {}):
       if (!response.ok) throw new Error(await failureMessage(response));
     },
 
-    async getLeaderboard(): Promise<LeaderboardRow[]> {
-      const response = await fetchImpl(`${base}`, {
+    async getLeaderboard(country?: string, regions?: (codes: string[], local?: string) => void): Promise<LeaderboardRow[]> {
+      const response = await fetchImpl(country ? `${base}?country=${encodeURIComponent(country)}` : base, {
         method: "GET",
         signal: AbortSignal.timeout(12000),
         credentials: "include",
@@ -91,10 +91,11 @@ export function createLeaderboardClient(options: LeaderboardClientOptions = {}):
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(await failureMessage(response));
-      const data = (await response.json()) as { entries?: unknown };
+      const data = (await response.json()) as { entries?: unknown; countries?: string[]; local?: string };
       if (!data || !Array.isArray(data.entries)) {
         throw new Error("Leaderboard response is missing entries");
       }
+      regions?.(data.countries ?? [], data.local);
       const rows: LeaderboardRow[] = [];
       for (const entry of data.entries) {
         if (!entry || typeof entry !== "object") continue;
@@ -121,6 +122,6 @@ export function finishSprint(token: string, cpm: number): Promise<void> {
 }
 
 /** Fetches the global top scores; every name includes its unique tag. */
-export function getLeaderboard(): Promise<Array<{ name: string; cpm: number }>> {
-  return defaultClient.getLeaderboard();
+export function getLeaderboard(...args: Parameters<LeaderboardClient["getLeaderboard"]>) {
+  return defaultClient.getLeaderboard(...args);
 }

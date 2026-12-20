@@ -21,6 +21,8 @@ Try typing **さかな** (fish). Romaji takes six letters, *s-a-k-a-n-a*. On a J
 3. Type the reading under each word. Hiragana works for katakana targets. Finish the word that takes you to 60 kana. Every character in that word counts.
 4. Check your speed in kana per minute (CPM). [Explore the ranks](https://kanaflick.com/ranks) or send your result card to a friend.
 
+Open the [leaderboard](https://kanaflick.com/play#leaderboard) and choose Global or a country. Each country tracks your best eligible sprint completed there. Vercel estimates your country from your IP address, so a VPN may change the result. Scores store the country code without the IP address. Earlier scores and runs without a country stay on the global board only.
+
 The fastest eligible score for each player appears on the leaderboard. Players with the same nickname get different tags. A private browser cookie identifies you. Clearing site data, switching browsers or installing the app in a separate browser profile can give you a new identity. Challenge links contain the nickname and result, so use a name you’re happy to share.
 
 [Install KanaFlick](https://kanaflick.com/install) on your home screen for quick access. Open the game online first to cache it. Offline and paused runs are unranked.

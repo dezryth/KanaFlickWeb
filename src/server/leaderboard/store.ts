@@ -114,8 +114,9 @@ export interface LeaderboardStore {
   /** Atomically marks an unused, unexpired sprint as used for this player. */
   consumeSprint(params: { tokenHash: string; playerId: string; now: number }): Promise<SprintRecord | null>;
   /** Atomically updates best only when `cpm` beats the stored best. */
-  recordBest(params: { playerId: string; cpm: number; now: number }): Promise<PlayerRecord | null>;
-  getLeaderboard(limit: number): Promise<Array<{ name: string; tag: string; cpm: number }>>;
+  recordBest(params: { country?: string; playerId: string; cpm: number; now: number }): Promise<PlayerRecord | null>;
+  countries(): Promise<string[]>;
+  getLeaderboard(limit: number, country?: string): Promise<Array<{ name: string; tag: string; cpm: number }>>;
   close(): Promise<void>;
 }
 
@@ -250,7 +251,17 @@ function createSqlStore(kind: "neon" | "sqlite", execute: QueryExecutor, close: 
       return rows[0] ? mapSprint(rows[0]) : null;
     },
 
-    async recordBest({ playerId, cpm, now }) {
+    async recordBest({ playerId, cpm, now, country }) {
+      if (country) {
+        await query(
+          `INSERT INTO leaderboard_country_scores (player_id, country, best_cpm, best_at)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (country, player_id) DO UPDATE
+           SET best_cpm = excluded.best_cpm, best_at = excluded.best_at
+           WHERE excluded.best_cpm > leaderboard_country_scores.best_cpm`,
+          [playerId, country, cpm, now],
+        );
+      }
       const updated = await query(
         `UPDATE leaderboard_players
          SET best_cpm = $1, best_at = $2, updated_at = $2
@@ -263,8 +274,18 @@ function createSqlStore(kind: "neon" | "sqlite", execute: QueryExecutor, close: 
       return rows[0] ? mapPlayer(rows[0]) : null;
     },
 
-    async getLeaderboard(limit) {
-      const rows = await query(
+    async countries() {
+      const rows = await query("SELECT DISTINCT country FROM leaderboard_country_scores ORDER BY country");
+      return rows.map(row => String(row.country));
+    },
+
+    async getLeaderboard(limit, country) {
+      const rows = country ? await query(
+        `SELECT p.name, p.tag, s.best_cpm FROM leaderboard_country_scores s
+         JOIN leaderboard_players p ON p.id = s.player_id
+         WHERE s.country = $1 ORDER BY s.best_cpm DESC, s.best_at ASC, p.id ASC LIMIT $2`,
+        [country, limit],
+      ) : await query(
         `SELECT name, tag, best_cpm
          FROM leaderboard_players
          WHERE best_cpm IS NOT NULL AND name IS NOT NULL AND tag IS NOT NULL

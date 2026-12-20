@@ -100,7 +100,11 @@ export class LeaderboardService {
     await this.store.close();
   }
 
-  async getLeaderboard(limit: number = DEFAULT_LEADERBOARD_LIMIT): Promise<LeaderboardEntry[]> {
+  countries() {
+    return this.store.countries();
+  }
+
+  async getLeaderboard(limit: number = DEFAULT_LEADERBOARD_LIMIT, country?: string): Promise<LeaderboardEntry[]> {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LEADERBOARD_LIMIT) {
       throw new LeaderboardError(
         400,
@@ -108,7 +112,7 @@ export class LeaderboardService {
         `limit must be an integer between 1 and ${MAX_LEADERBOARD_LIMIT}`,
       );
     }
-    const rows = await this.store.getLeaderboard(limit);
+    const rows = await this.store.getLeaderboard(limit, country);
     return rows.map((row) => ({
       name: formatLeaderboardName(row.name, row.tag),
       cpm: row.cpm,
@@ -189,6 +193,7 @@ export class LeaderboardService {
     cookieToken: string | null;
     token: unknown;
     cpm: unknown;
+    country?: string;
     ip?: string;
   }): Promise<void> {
     const ipKey = `finish:${input.ip?.trim() || "unknown"}`;
@@ -243,7 +248,7 @@ export class LeaderboardService {
       );
     }
 
-    await this.store.recordBest({ playerId: player.id, cpm: input.cpm, now });
+    await this.store.recordBest({ playerId: player.id, cpm: input.cpm, now, country: input.country });
   }
 
   private async assignName(player: PlayerRecord, name: string, now: number): Promise<PlayerRecord> {

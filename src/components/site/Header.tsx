@@ -9,6 +9,7 @@ import { InstallTrigger } from "@/components/pwa/InstallTrigger";
 
 const NAV_LINKS = [
   { href: "/play", label: "Play", match: "/play" },
+  { href: "/play#leaderboard", label: "Leaderboard", match: null },
   { href: "/ranks", label: "Ranks", match: "/ranks" },
   { href: "/#compete", label: "Compete", match: null },
   { href: "/install", label: "Install", match: "/install" },

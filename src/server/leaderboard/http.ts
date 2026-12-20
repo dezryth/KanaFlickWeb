@@ -167,6 +167,14 @@ function assertJsonObject(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+// Only trust the hosting platform for score attribution. Never accept a
+// country from the score payload or persist an IP in leaderboard tables.
+function requestCountry(request: Request) {
+  if (process.env.VERCEL !== "1") return undefined;
+  const code = request.headers.get("x-vercel-ip-country");
+  return code && /^[A-Z]{2}$/.test(code) && code !== "XX" && code !== "ZZ" ? code : undefined;
+}
+
 export async function handleGetLeaderboard(
   request: Request,
   options?: LeaderboardHttpOptions,
@@ -186,9 +194,14 @@ export async function handleGetLeaderboard(
       limit = Number(rawLimit);
     }
     const service = await resolveService(options);
-    const entries = await service.getLeaderboard(limit);
+    const country = url.searchParams.get("country") ?? undefined;
+    if (country !== undefined && !/^[A-Z]{2}$/.test(country)) {
+      throw new LeaderboardError(400, "invalid_request", "Expected a two-letter country code");
+    }
+    const [entries, countries] = await Promise.all([service.getLeaderboard(limit, country), service.countries()]);
+    const local = requestCountry(request);
     return Response.json(
-      { entries },
+      { entries, ...(countries.length ? { countries } : {}), local },
       {
         status: 200,
         headers: {
@@ -248,6 +261,7 @@ export async function handleFinishSprint(
       cookieToken: getCookie(request, PLAYER_COOKIE_NAME),
       token: body.token,
       cpm: body.cpm,
+      country: requestCountry(request),
       ip: getClientIp(request),
     });
     return new Response(null, {

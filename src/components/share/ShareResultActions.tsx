@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveCard } from "@/components/share/SaveCard";
+
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Download, Link2, Share2, Swords } from "lucide-react";
@@ -108,9 +110,9 @@ export function ShareResultActions({ code, name, cpm, challengeHref, text, canon
             <SocialIcon id={target.id} className="size-[17px]" />
           </a>
         ))}
-        <a href={imageHref} download={imageFilename} className={ICON_BUTTON} aria-label="Download result image" title="Download result image">
+        <SaveCard file={shareImage} href={imageHref} download={imageFilename} className={ICON_BUTTON}>
           <Download className="size-[18px]" aria-hidden />
-        </a>
+        </SaveCard>
         <span className="ml-1 inline-flex items-center gap-1.5 font-mono text-xs text-cream/45">
           <Link2 className="size-3.5" aria-hidden />
           /r/{code}

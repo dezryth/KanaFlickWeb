@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveCard } from "@/components/share/SaveCard";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -436,16 +438,14 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                     {copied ? <Check className="size-4 text-moss" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                     <span className="sm:sr-only">{copied ? "Copied!" : "Copy link"}</span>
                   </button>}
-                  <a
+                  <SaveCard file={shareImage}
                     href={imagePath}
                     download={imageFilename}
-                    aria-label="Download result image"
-                    title="Save result image"
                     className="inline-flex h-[46px] items-center justify-center gap-1.5 rounded-full border-2 border-ink bg-cream px-4 font-display text-sm font-bold text-ink shadow-[4px_4px_0_0_#17203a] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_#17203a]"
                   >
                     <Download className="size-4" aria-hidden />
-                    <span className="sm:sr-only">Download image</span>
-                  </a>
+                    <span className="sm:sr-only">Save image</span>
+                  </SaveCard>
                 </div>
               </div>
 

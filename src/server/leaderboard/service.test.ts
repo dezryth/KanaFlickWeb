@@ -359,3 +359,20 @@ describe("LeaderboardService", () => {
     await service.close();
   });
 });
+
+it("keeps a separate best per country and leaves unknown locations global only", async () => {
+  const { service, advance, store } = await makeService();
+  let cookieToken: string | null = null;
+  for (const [country, cpm] of [["JP", 120], ["US", 100], ["JP", 90], [undefined, 150]] as const) {
+    const run = await service.startSprint({ name: "Sora", cookieToken });
+    cookieToken = run.cookieToken ?? cookieToken;
+    advance(3600000 / cpm);
+    await service.finishSprint({ cookieToken, token: run.token, country, cpm });
+  }
+  expect(await service.countries()).toEqual(["JP", "US"]);
+  expect((await service.getLeaderboard())[0].cpm).toBe(150);
+  expect((await service.getLeaderboard(10, "JP"))[0].cpm).toBe(120);
+  expect((await service.getLeaderboard(10, "US"))[0].cpm).toBe(100);
+  expect(await service.getLeaderboard(10, "CA")).toEqual([]);
+  await store.close();
+});

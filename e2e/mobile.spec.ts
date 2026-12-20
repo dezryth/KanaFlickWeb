@@ -130,7 +130,7 @@ test("mobile menu fills the visible area and scrolls in landscape", async ({ pag
   await page.getByRole("button", { name: "Open menu" }).tap();
   const menu = page.locator("#mobile-menu");
   const links = menu.getByRole("link");
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(8);
   for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(size);
     await expect.poll(() => menu.evaluate(el => Math.abs(el.getBoundingClientRect().bottom - window.innerHeight))).toBeLessThan(2);
@@ -177,4 +177,55 @@ test("a delayed Japanese preedit on the NEW field leaves 睡眠 ready without ba
   await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", "3");
   await expect(field).toHaveValue("");
   await expect(field).toBeFocused();
+});
+
+test("narrow lobby fits and the country selector loads a separate board", async ({ page }) => {
+  await page.route("**/api/leaderboard*", route => route.fulfill({ json: {
+    countries: ["JP", "US"], local: "JP",
+    entries: [{ name: route.request().url().includes("country=JP") ? "Sora #ABCD" : "Yuki #EFGH", cpm: 130 }],
+  } }));
+  await page.goto("/play", { waitUntil: "networkidle" });
+  for (const width of [402, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const bounds = await page.locator("h1, #leaderboard, #player-name-hint, main button").evaluateAll(elements =>
+      elements.every(el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1));
+    expect(bounds, String(width)).toBe(true);
+  }
+  await page.getByRole("link", { name: "Leaderboard" }).tap();
+  await expect(page.locator("#leaderboard")).toBeInViewport();
+  await expect(page.getByText("Yuki #EFGH")).toBeVisible();
+  await page.getByLabel("Leaderboard region").selectOption("JP");
+  await expect(page.getByText("Sora #ABCD")).toBeVisible();
+});
+
+test("standalone card saving never navigates to the PNG", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const href = await page.locator('a[href^="/r/"]').first().getAttribute("href");
+  await page.goto(href!, { waitUntil: "networkidle" });
+  const url = page.url();
+  await page.getByRole("button", { name: "Save result image" }).tap();
+  const dialog = page.getByRole("dialog", { name: "Save your card" });
+  await expect(dialog.locator("img")).toHaveJSProperty("naturalWidth", 1200);
+  await dialog.getByRole("button", { name: "Done" }).tap();
+  await expect(dialog).not.toBeVisible();
+  await expect(page).toHaveURL(url);
+});
+
+test("standalone Save sends only the PNG to the native sheet", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(navigator, "canShare", { value: () => true });
+    Object.defineProperty(navigator, "share", { value: async (data: ShareData) => {
+      document.body.dataset.saved = Object.keys(data).join(",") + "/" + data.files?.[0]?.type;
+    } });
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const href = await page.locator('a[href^="/r/"]').first().getAttribute("href");
+  await page.goto(href!, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Save result image" }).tap();
+  await expect(page.locator("body")).toHaveAttribute("data-saved", "files/image/png");
 });

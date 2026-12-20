@@ -19,7 +19,15 @@ import { formatCpm, gradeForSpeed, nextGradeForSpeed } from "@/lib/ranks";
 import type { Rival } from "@/lib/share";
 import type { CpmRecord, Stats } from "@/lib/storage";
 
+interface Region {
+  country: string;
+  localCountry?: string;
+  countries: string[];
+  select: (country: string) => void;
+}
+
 interface ReadyScreenProps {
+  region: Region;
   wordsLoaded: boolean;
   wordsError: string | null;
   onRetryWords: () => void;
@@ -40,30 +48,41 @@ interface ReadyScreenProps {
 const PODIUM = ["bg-gold text-ink", "bg-paper-deep text-ink", "bg-[#e7c3aa] text-ink"];
 
 function LeaderboardCard({
+  region,
   entries,
   status,
   error,
   onRetry,
 }: {
+  region: Region;
   entries: LeaderboardRow[];
   status: LeaderboardStatus;
   error: string | null;
   onRetry: () => void;
 }) {
   const visible = entries.slice(0, 10);
+  const names = new Intl.DisplayNames(["en"], { type: "region" });
   return (
     <section
       className="rounded-[28px] border-2 border-ink bg-cream p-5 shadow-[6px_6px_0_0_#17203a] sm:p-6"
-      aria-label="Leaderboard"
+      id="leaderboard" style={{ scrollMarginTop: 84 }} aria-label="Leaderboard"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-[1.25rem] font-extrabold tracking-[-0.025em] text-ink">Leaderboard</h2>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-gold px-2.5 py-1 font-display text-[0.62rem] font-bold uppercase tracking-[0.14em] text-ink">
           <span className="size-1.5 rounded-full bg-flame" aria-hidden />
-          60-kana sprint
+          Top 10
         </span>
       </div>
 
+      <select aria-label="Leaderboard region" value={region.country} onChange={event => region.select(event.target.value)}
+        className="mt-3 w-full min-w-0 rounded-xl border-2 border-ink bg-paper px-3 py-2 text-base font-bold">
+        <option value="">Global leaderboard</option>
+        {region.countries.map(code => (
+          <option key={code} value={code}>{names.of(code) ?? code}{code === region.localCountry ? " · Your country" : ""}</option>
+        ))}
+      </select>
+      <p className="mt-2 text-xs leading-relaxed text-muted">Best speed in kana per minute. Country boards show the fastest runs made in each country.</p>
       {status === "loading" ? (
         <div
           role="status"
@@ -112,13 +131,13 @@ function LeaderboardCard({
                   {index + 1}
                 </span>
                 <span
-                  className="grid size-9 shrink-0 place-items-center rounded-full border border-ink/15 bg-cream font-jp text-sm font-black text-ink"
+                  className="hidden size-9 shrink-0 sm:grid place-items-center rounded-full border border-ink/15 bg-cream font-jp text-sm font-black text-ink"
                   aria-hidden
                 >
                   {(entry.name || "?").trim().slice(0, 1)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[0.95rem] font-bold text-ink">{entry.name}</span>
+                  <span className="block break-all font-display text-[0.95rem] font-bold text-ink">{entry.name}</span>
                   <span className="block text-[0.7rem] font-medium text-muted">60-kana sprint</span>
                 </span>
                 <span className="grid h-8 min-w-9 shrink-0 place-items-center rounded-lg border-2 border-ink bg-cream px-2 font-display text-xs font-extrabold text-ink">
@@ -230,6 +249,7 @@ export function ReadyScreen({
   leaderboardStatus,
   leaderboardError,
   onRetryLeaderboard,
+  region,
 }: ReadyScreenProps) {
   const hasUsername = username.trim().length > 0;
   const startDisabled = !wordsLoaded || Boolean(wordsError) || !hasUsername;
@@ -240,7 +260,7 @@ export function ReadyScreen({
       <div className="grid-paper pointer-events-none absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,#000,transparent_78%)]" aria-hidden />
 
       <div className="site-container relative w-full max-w-6xl flex-1 py-7 sm:py-10">
-        <div className="grid items-start gap-8 lg:grid-cols-[1.06fr_0.94fr] lg:gap-10">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-10">
           <div>
             {rival ? (
               <div className="relative mb-7 flex flex-col gap-3 overflow-hidden rounded-[24px] border-2 border-ink bg-ink p-4 text-cream shadow-[5px_5px_0_0_#ffd28b] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
@@ -273,7 +293,9 @@ export function ReadyScreen({
                 <span className="size-2 rounded-full bg-flame" aria-hidden />
                 60-kana sprint
               </span>
-              <span className="font-jp text-xs font-bold tracking-[0.14em] text-ink/50">かなフリック</span>
+              <a href="#leaderboard" className="inline-flex items-center gap-1 text-sm font-bold text-flame underline underline-offset-4">
+                <Trophy className="size-4" aria-hidden /> Leaderboard
+              </a>
             </div>
 
             <h1 className="mt-4 font-display text-[clamp(2.75rem,6.2vw,4.7rem)] font-extrabold leading-[0.9] tracking-[-0.055em] text-ink">
@@ -335,7 +357,7 @@ export function ReadyScreen({
                 </span>
               </div>
               <p id="player-name-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
-                Required to start. Saved on this device; the leaderboard shows your name with a unique tag.
+                Online scores show your name and tag publicly. Your IP helps place you on a country board. No GPS access needed.
               </p>
               {usernameError ? (
                 <p role="alert" className="mt-2 text-xs font-semibold text-flame">
@@ -348,7 +370,7 @@ export function ReadyScreen({
                   type="button"
                   onClick={onStart}
                   disabled={startDisabled}
-                  className="btn btn-primary btn-lg w-full shrink-0 whitespace-nowrap sm:w-auto"
+                  className="btn btn-primary btn-lg w-full min-w-0 max-w-full whitespace-normal max-sm:px-3 max-sm:text-base sm:w-auto"
                 >
                   {!wordsLoaded && !wordsError ? (
                     <span className="size-4 animate-spin rounded-full border-2 border-cream/35 border-t-cream" aria-hidden />
@@ -393,6 +415,7 @@ export function ReadyScreen({
 
           <div className="space-y-4">
             <LeaderboardCard
+              region={region}
               entries={leaderboard}
               status={leaderboardStatus}
               error={leaderboardError}
