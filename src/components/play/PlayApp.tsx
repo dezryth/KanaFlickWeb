@@ -29,7 +29,8 @@ import {
   type Stats,
 } from "@/lib/storage";
 import { finishSprint, getLeaderboard, startSprint } from "@/lib/leaderboard";
-import { MAX_NICKNAME_LENGTH, parseRival, type Rival } from "@/lib/share";
+import { raceDeck, type Split } from "@/lib/ghost";
+import { MAX_NICKNAME_LENGTH, raceRival, parseRival, type Rival } from "@/lib/share";
 import { buildDeck, loadWords, type WordEntry } from "@/lib/words";
 import { KanaSession, type RunResult } from "@/lib/session";
 import { SoundPlayer } from "@/lib/sound";
@@ -41,6 +42,9 @@ interface PlayAppProps {
 }
 
 interface ActiveRun {
+  race: boolean;
+  splits: Split[];
+  ids: number[];
   id: number;
   engine: KanaSession;
   startPromise: Promise<{ token: string | null; unranked: UnrankedInfo | null }>;
@@ -62,6 +66,7 @@ function describeSyncError(error: unknown): string {
 }
 
 function SyncNotice({ outcome }: { outcome: SprintOutcome }) {
+  if (outcome.kind === "race") return null;
   if (outcome.kind === "synced") {
     const { standings } = outcome;
     const local = standings?.country;
@@ -270,7 +275,7 @@ export function PlayApp({ rival }: PlayAppProps) {
       // props reflect the precached URL rather than the query string in the
       // address bar. Re-sync the challenge from the real URL.
       const params = new URLSearchParams(window.location.search);
-      const urlRival = parseRival(params.get("vs"), params.get("name"));
+      const urlRival = raceRival(params.get("ghost")) ?? parseRival(params.get("vs"), params.get("name"));
       if (urlRival) setActiveRival(urlRival);
     });
 
@@ -342,7 +347,7 @@ export function PlayApp({ rival }: PlayAppProps) {
   const forfeitRankForPause = useCallback(() => {
     const run = activeRunRef.current;
     if (!run || run.voided) return;
-    const unranked: UnrankedInfo = { reason: "paused", message: PAUSED_UNRANKED_MESSAGE };
+    const unranked: UnrankedInfo = { reason: "paused", message: run.race ? "Pausing ends the ghost challenge. Restart for a timed race." : PAUSED_UNRANKED_MESSAGE };
     run.voided = unranked;
     setRunSync({ kind: "unranked", ...unranked });
   }, []);
@@ -375,7 +380,12 @@ export function PlayApp({ rival }: PlayAppProps) {
     setUsernameError(null);
     setNickname(persistedName);
 
-    const deck = buildDeck(words, "ranked");
+    const ghost = activeRival?.ghost;
+    const deck = ghost ? raceDeck(words, ghost) : buildDeck(words, "ranked");
+    if (!deck) {
+      setUsernameError("This ghost needs a different dictionary. Open a fresh sprint instead.");
+      return;
+    }
     if (deck.length === 0) return;
 
     sound.setEnabled(settings.sound);
@@ -383,12 +393,15 @@ export function PlayApp({ rival }: PlayAppProps) {
 
     const nextEngine = new KanaSession({ words: deck, mode: "ranked" });
     const runId = ++runIdRef.current;
-    const offlineNow = typeof navigator !== "undefined" && navigator.onLine === false;
+    const offlineNow = !ghost && typeof navigator !== "undefined" && navigator.onLine === false;
     const initialUnranked: UnrankedInfo | null = offlineNow
       ? { reason: "offline", message: OFFLINE_UNRANKED_MESSAGE }
       : null;
 
     const activeRun: ActiveRun = {
+      race: Boolean(ghost),
+      splits: [],
+      ids: ghost?.ids ?? deck.slice(0, 60).map(word => words.indexOf(word)),
       id: runId,
       engine: nextEngine,
       startPromise: Promise.resolve({ token: null, unranked: initialUnranked }),
@@ -397,7 +410,8 @@ export function PlayApp({ rival }: PlayAppProps) {
     activeRunRef.current = activeRun;
     setRunSync(initialUnranked ? { kind: "unranked", ...initialUnranked } : { kind: "pending" });
 
-    if (!initialUnranked) {
+    if (ghost) setRunSync({ kind: "idle" });
+    else if (!initialUnranked) {
       activeRun.startPromise = (async () => {
         try {
           const token = await startSprint(persistedName);
@@ -435,7 +449,7 @@ export function PlayApp({ rival }: PlayAppProps) {
     const field = fields.current.get(activeField.current);
     if (field) field.value = "";
     focusCaptureField();
-  }, [focusCaptureField, nickname, settings.sound, sound, words]);
+  }, [activeRival, focusCaptureField, nickname, settings.sound, sound, words]);
 
   const handleFinish = useCallback(
     (finishedEngine: KanaSession, result: RunResult) => {
@@ -470,7 +484,9 @@ export function PlayApp({ rival }: PlayAppProps) {
         let nextRecords = loadRecords();
         let syncOutcome: SprintOutcome;
 
-        if (completedSprint && outcome.token) {
+        if (completedSprint && run?.race && !outcome.unranked) {
+          syncOutcome = { kind: "race" };
+        } else if (completedSprint && outcome.token) {
           const cpm = Math.round(result.cpm * 10) / 10;
           try {
             const standings = await finishSprint(outcome.token, cpm);
@@ -506,6 +522,9 @@ export function PlayApp({ rival }: PlayAppProps) {
         setStats(loadStats());
         const standings = syncOutcome.kind === "synced" ? syncOutcome.standings : undefined;
         setFinishedRun({
+          ghost: run && run.splits.length <= 300 && result.elapsedMs >= 50 && result.elapsedMs < 6553500
+            ? { ids: run.ids.slice(0, result.wordsCompleted), splits: run.splits, total: result.completedChars, finish: Math.round(result.elapsedMs) }
+            : undefined,
           result: finishedResult, recordStatus, records: nextRecords, date: now.toISOString(),
           ranks: standings && {
             global: standings.global.rank,
@@ -602,6 +621,10 @@ export function PlayApp({ rival }: PlayAppProps) {
     const before = engine.getSnapshot();
     const signal = capture.current.handleInput(field, engine);
     const after = engine.getSnapshot();
+    const run = activeRunRef.current;
+    if (run && run.splits.length <= 300 && after.correctChars !== before.correctChars) {
+      run.splits.push({ ms: Math.round(after.elapsedMs), position: after.correctChars });
+    }
     if (after.phase === "playing" && after.wordsCompleted > before.wordsCompleted) {
       // Change the event owner before focus(), which can synchronously commit
       // marked text on the old input. Never send that commit to the new word.

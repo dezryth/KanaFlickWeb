@@ -1,14 +1,12 @@
+import { packGhost, unpackGhost, type Ghost } from "./ghost";
 import { formatCpm, gradeForSpeed, RANK_GRADES } from "./ranks";
 
 /**
- * Share links are self-contained: the result is packed into a short binary
- * payload and encoded as base64url, giving links like `/r/AQ...` (~35 chars for
- * a typical name). No database is needed for a link to unfurl with a result
- * card, and when a cloud leaderboard is added later it can still resolve these
- * codes without a migration.
+ * Legacy cards are self-contained. Packed replays stay in the database. The checksum detects damage, not cheating. Ghost races
+ * never enter the leaderboard.
  *
  * Binary layout (big-endian):
- *   0      version (1 or 2)
+ *   0      version (1/2 score only, 3/4 with replay)
  *   1      grade index in RANK_GRADES (0 = S … 9 = F)
  *   2..3   CPM × 10          (uint16)
  *   4..5   seconds × 10      (uint16)
@@ -17,7 +15,8 @@ import { formatCpm, gradeForSpeed, RANK_GRADES } from "./ranks";
  *   8..9   days since 2024-01-01 (uint16)
  *   10     name length in UTF-8 bytes (uint8)
  *   11..   name bytes
- *   v2 only: global and country ranks (uint32 each), country (2 ASCII bytes); zero for unknown
+ *   v2 and v4: global and country ranks (uint32 each), country (2 ASCII bytes); zero for unknown
+ *   v3 and v4: packed ghost
  *   last   checksum (sum of all previous bytes mod 256)
  *
  * The grade is stored alongside the rounded CPM because the ladder uses the
@@ -43,6 +42,7 @@ export function cardRankLine(ranks: CardRanks): string {
 }
 
 export interface ShareResultInput {
+  ghost?: Ghost;
   ranks?: CardRanks;
   name?: string;
   cpm: number;
@@ -54,7 +54,8 @@ export interface ShareResultInput {
 }
 
 export interface SharePayload {
-  version: 1 | 2;
+  version: 1 | 2 | 3 | 4;
+  ghost?: Ghost;
   ranks?: CardRanks;
   name: string;
   /** One-decimal CPM as displayed on the card. */
@@ -68,6 +69,7 @@ export interface SharePayload {
 }
 
 export interface Rival {
+  ghost?: Ghost;
   name: string;
   cpm: number;
 }
@@ -94,7 +96,7 @@ function bytesToBase64Url(bytes: Uint8Array): string {
 }
 
 function base64UrlToBytes(value: string): Uint8Array | null {
-  if (value.length === 0 || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  if (value.length === 0 || value.length > 1600 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
   try {
     const binary = atob(padded);
@@ -145,8 +147,10 @@ export function encodeShareCode(input: ShareResultInput, now: Date = new Date())
   const day = dateToDayIndex(input.date, now);
   const gradeIndex = Math.max(0, RANK_GRADES.findIndex((rank) => rank.grade === gradeForSpeed(input.cpm).grade));
 
-  const bytes = new Uint8Array(11 + nameBytes.length + (input.ranks ? 10 : 0) + 1);
-  bytes[0] = input.ranks ? 2 : 1;
+  const replay = input.ghost ? packGhost(input.ghost) : [];
+  const bytes = new Uint8Array(11 + nameBytes.length + (input.ranks ? 10 : 0) + replay.length + 1);
+  bytes.set(replay, bytes.length - replay.length - 1);
+  bytes[0] = (input.ranks ? 2 : 1) + (replay.length ? 2 : 0);
   bytes[1] = gradeIndex;
   bytes[2] = (cpmTenths >> 8) & 0xff;
   bytes[3] = cpmTenths & 0xff;
@@ -180,7 +184,7 @@ export function decodeShareCode(code: string): SharePayload | null {
   const bytes = base64UrlToBytes(code);
   if (!bytes || bytes.length < 13) return null;
   const version = bytes[0];
-  if (version !== 1 && version !== 2) return null;
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4) return null;
 
   let sum = 0;
   for (let i = 0; i < bytes.length - 1; i++) sum = (sum + bytes[i]) & 0xff;
@@ -195,9 +199,13 @@ export function decodeShareCode(code: string): SharePayload | null {
   const day = (bytes[8] << 8) | bytes[9];
   const nameLength = bytes[10];
   if (nameLength === 0 || nameLength > MAX_NAME_BYTES) return null;
-  if (bytes.length !== 11 + nameLength + (version === 2 ? 10 : 0) + 1) return null;
+  const ranked = version === 2 || version === 4;
+  const offset = 11 + nameLength + (ranked ? 10 : 0);
+  if (bytes.length <= offset || (version < 3 && bytes.length !== offset + 1)) return null;
+  const ghost = version >= 3 ? unpackGhost(bytes.subarray(offset, -1), words, kana, timeTenths / 10) : null;
+  if (version >= 3 && !ghost) return null;
   let ranks: CardRanks | undefined;
-  if (version === 2) {
+  if (ranked) {
     const view = new DataView(bytes.buffer, 11 + nameLength);
     const global = view.getUint32(0);
     const rank = view.getUint32(4);
@@ -217,6 +225,7 @@ export function decodeShareCode(code: string): SharePayload | null {
 
   return {
     version,
+    ...(ghost ? { ghost } : {}),
     ranks,
     name,
     cpm: cpmTenths / 10,
@@ -238,6 +247,11 @@ export function challengeHref(rival: Rival): string {
   return `/play?mode=ranked&vs=${cpm}&name=${encodeURIComponent(sanitizeNickname(rival.name))}`;
 }
 
+export function raceRival(code: string | null): Rival | null {
+  const payload = code && decodeShareCode(code);
+  return payload && payload.ghost ? { name: payload.name, cpm: payload.cpm, ghost: payload.ghost } : null;
+}
+
 /** Parses `?vs=` and `?name=` challenge parameters from the play page. */
 export function parseRival(rawVs: string | string[] | null | undefined, rawName?: string | string[] | null): Rival | null {
   const vs = Array.isArray(rawVs) ? rawVs[0] : rawVs;
@@ -252,7 +266,8 @@ export function parseRival(rawVs: string | string[] | null | undefined, rawName?
 }
 
 /** Social copy for a completed ranked result. */
-export function buildShareText(payload: Pick<SharePayload, "cpm" | "seconds" | "grade">): string {
+export function buildShareText(payload: Pick<SharePayload, "cpm" | "seconds" | "grade" | "ghost">): string {
+  if (payload.ghost) return `Race my ghost on KanaFlick! Same words, same finish line. Can you beat ${(payload.ghost.finish / 1000).toFixed(3)}s?`;
   return `I hit ${payload.grade} rank on KanaFlick — ${formatCpm(payload.cpm)} CPM in the 60-kana sprint (${payload.seconds.toFixed(1)}s). Think you can flick faster?`;
 }
 

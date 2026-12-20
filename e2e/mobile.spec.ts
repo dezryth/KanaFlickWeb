@@ -107,18 +107,19 @@ test("mobile 60-kana sprint: native keyboard only, synced results share", async 
   // whose challenge link is accepted by the lobby.
   const resultOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(resultOverflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Create ghost link" }).click();
   const code = await readShareCode(page);
-  expect(code.length).toBeLessThan(45);
+  expect(code).toMatch(/^g-[A-Za-z0-9_-]{12}$/);
 
   const share = await context.newPage();
   await share.goto(`/r/${code}`);
   await expect(share.getByRole("heading", { level: 1, name: /Mika hit .* rank\./ })).toBeVisible();
   await expect(share.locator("article[aria-label*=\"Mika's KanaFlick result card\"]")).toBeVisible();
-  const challenge = share.getByRole("link", { name: /Beat Mika's .* CPM/i });
+  const challenge = share.getByRole("link", { name: /Race Mika’s ghost/i });
   const href = await challenge.getAttribute("href");
-  expect(href).toMatch(/^\/play\?mode=ranked&vs=\d+\.\d&name=Mika$/);
+  expect(href).toMatch(/^\/play\?ghost=[\w-]+$/);
   await challenge.click();
-  await share.waitForURL(/\/play\?mode=ranked&vs=/);
+  await share.waitForURL(/\/play\?ghost=/);
   await expect(share.getByText(/Challenge from Mika/i)).toBeVisible();
   await expect(share.getByText(/Target: \d+\.\d/)).toBeVisible();
   await startSprint(share, "Challenger");

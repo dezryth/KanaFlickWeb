@@ -81,7 +81,9 @@ async function networkFirstPage(request) {
     }
     return response;
   } catch {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    const url = new URL(request.url);
+    const cached = await caches.match(request) ||
+      (url.pathname === "/play" && !url.searchParams.has("ghost") ? await caches.match("/play") : undefined);
     if (cached) return cached;
     const offline = await caches.match(OFFLINE_URL);
     if (offline) return offline;

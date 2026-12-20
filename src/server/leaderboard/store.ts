@@ -93,6 +93,8 @@ export function compileSqliteQuery(
 export interface LeaderboardStore {
   readonly kind: "neon" | "sqlite";
   ensureSchema(): Promise<void>;
+  saveReplay(code: string, payload: string): Promise<void>;
+  readReplay(code: string): Promise<string | null>;
   getPlayerByTokenHash(tokenHash: string): Promise<PlayerRecord | null>;
   getPlayerById(id: string): Promise<PlayerRecord | null>;
   createPlayer(player: PlayerRecord): Promise<PlayerRecord>;
@@ -153,6 +155,16 @@ function createSqlStore(kind: "neon" | "sqlite", execute: QueryExecutor, close: 
     kind,
     ensureSchema,
     close,
+
+    async saveReplay(code, payload) {
+      await query(`INSERT INTO ghost_replays (code, payload, created_at) VALUES ($1, $2, $3)
+        ON CONFLICT (code) DO NOTHING`, [code, payload, Date.now()]);
+    },
+
+    async readReplay(code) {
+      const rows = await query("SELECT payload FROM ghost_replays WHERE code = $1", [code]);
+      return rows[0] ? String(rows[0].payload) : null;
+    },
 
     async getPlayerByTokenHash(tokenHash) {
       const rows = await query(

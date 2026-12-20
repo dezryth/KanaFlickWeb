@@ -20,8 +20,8 @@ const FEATURES = [
   },
   {
     icon: Swords,
-    title: "Race their exact pace",
-    copy: "A challenge link drops your friend into a ranked run against your CPM, with a live ahead-or-behind readout while they type.",
+    title: "Race a ghost",
+    copy: "Type the same words in the same order. A purple trail follows your friend’s progress down to each kana. Race again as often as you like.",
   },
   {
     icon: Trophy,
@@ -59,7 +59,7 @@ export function CompeteSection() {
           </h2>
           <p className="mt-5 max-w-xl text-[1.04rem] leading-relaxed text-cream/80">
             Finish a ranked run and KanaFlick turns it into a sharp, shareable result card. Send the link to a friend and
-            they can race your exact CPM in one tap — no account, no app store, no excuses.
+            they can race your ghost all the way to the same finish line.
           </p>
 
           <ul className="mt-8 space-y-5">

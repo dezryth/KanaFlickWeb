@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { PlayApp } from "@/components/play/PlayApp";
+import { resolveShare } from "@/server/replays";
+import { notFound } from "next/navigation";
 import { parseRival } from "@/lib/share";
 import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
@@ -31,8 +33,11 @@ interface PlayPageProps {
 
 export default async function PlayPage({ searchParams }: PlayPageProps) {
   const params = await searchParams;
-  const rival = parseRival(params.vs, params.name);
+  const ghost = typeof params.ghost === "string" ? params.ghost : null;
+  const replay = ghost ? await resolveShare(ghost) : null;
+  if (ghost && !replay?.ghost) notFound();
+  const rival = replay?.ghost ? { name: replay.name, cpm: replay.cpm, ghost: replay.ghost } : parseRival(params.vs, params.name);
 
   const key = rival ? `${rival.cpm}:${rival.name}` : "solo";
-  return <PlayApp key={key} rival={rival} />;
+  return <PlayApp key={ghost ?? key} rival={rival} />;
 }

@@ -16,6 +16,7 @@ import { FlickKeycapDiagram } from "@/components/FlickKeycapDiagram";
 import type { RunSyncState } from "@/components/play/types";
 import { formatClock, formatCpm } from "@/lib/ranks";
 import { KanaSession, type RunResult } from "@/lib/session";
+import { positionAt } from "@/lib/ghost";
 import type { Rival } from "@/lib/share";
 import { haptic, type SoundPlayer } from "@/lib/sound";
 import type { Settings } from "@/lib/storage";
@@ -88,16 +89,21 @@ export function GameScreen({
   onRequestFocus,
 }: GameScreenProps) {
   const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+  const ghost = rival?.ghost;
+  const rivalPosition = ghost && (snapshot.timerRunning || snapshot.elapsedMs > 0)
+    ? positionAt(ghost.splits, snapshot.elapsedMs) : 0;
+  const lead = snapshot.correctChars - rivalPosition;
+  const ghostWord = ghost ? engine.wordAtPosition(rivalPosition) : null;
   const [wordFlash, setWordFlash] = useState(false);
   const handledFinish = useRef(false);
   const previousWords = useRef(snapshot.wordsCompleted);
 
-  /* Smooth 10 fps clock only while the stopwatch is actually running. */
+  /* Refresh ghost markers more frequently only while the stopwatch is actually running. */
   useEffect(() => {
     if (snapshot.phase !== "playing" || !snapshot.timerRunning) return;
-    const id = window.setInterval(() => engine.tick(), 100);
+    const id = window.setInterval(() => engine.tick(), ghost ? 33 : 100);
     return () => window.clearInterval(id);
-  }, [engine, snapshot.phase, snapshot.timerRunning]);
+  }, [engine, ghost, snapshot.phase, snapshot.timerRunning]);
 
   /* Notify the parent exactly once when the run finishes. */
   useEffect(() => {
@@ -201,7 +207,7 @@ export function GameScreen({
               <div className="w-[2px] shrink-0 bg-ink/10" aria-hidden />
               <Metric
                 label="Kana"
-                value={`${Math.min(snapshot.correctChars, snapshot.limit)}/${snapshot.limit}`}
+                value={`${Math.min(snapshot.correctChars, ghost?.total ?? snapshot.limit)}/${ghost?.total ?? snapshot.limit}`}
               />
               <div className="flex shrink-0 items-center border-l-2 border-ink/10 px-2 sm:px-3">
                 <button
@@ -245,21 +251,41 @@ export function GameScreen({
               <div className="absolute inset-x-0 top-0 h-1.5 bg-cream/10" aria-hidden>
                 <div
                   className="h-full rounded-r-full bg-gold transition-[width] duration-200 ease-out"
-                  style={{ width: `${snapshot.progress > 0 ? Math.max(snapshot.progress * 100, 2) : 0}%` }}
+                  style={{ width: `${ghost ? snapshot.correctChars / ghost.total * 100 : snapshot.progress * 100}%` }}
                 />
               </div>
 
+              {ghost && (
+                <div className="absolute inset-x-0 top-1.5 h-1 bg-cream/10" aria-hidden>
+                  <div className="h-full rounded-r-full bg-violet-300" style={{ width: `${100 * rivalPosition / ghost.total}%` }} />
+                </div>
+              )}
               <div className="relative flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="size-1.5 shrink-0 rounded-full bg-flame" aria-hidden />
-                  <span className="truncate font-display text-[0.62rem] font-bold uppercase tracking-[0.18em] text-gold">
-                    60-kana sprint · word {snapshot.wordsCompleted + 1}
-                  </span>
+                  {ghost ? (
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-violet-200">Ghost {rivalPosition}/{ghost.total}</span>
+                      {ghostWord && (
+                        <span className="truncate font-jp text-sm font-bold text-cream/55" aria-label="Ghost word">
+                          <span className="text-violet-300">{ghostWord.spelling.slice(0, ghostWord.offset)}</span>
+                          {ghostWord.spelling.slice(ghostWord.offset)}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="truncate font-display text-[0.62rem] font-bold uppercase tracking-[0.18em] text-gold">
+                      60-kana sprint · word {snapshot.wordsCompleted + 1}
+                    </span>
+                  )}
                 </div>
                 {almost ? (
                   <span role="status" className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-xs font-bold text-ink ${modifierColor}`}>
                     <span className="font-jp">{typed} → {expected}</span>
                     {modifierHint}
+                  </span>
+                ) : ghost ? (
+                  <span data-ghost-position={rivalPosition} className="shrink-0 rounded-full bg-violet-300/15 px-3 py-1 text-xs font-bold text-violet-200">
+                    {rivalPosition === ghost.total ? "Ghost finished" : lead ? `${Math.abs(lead)} kana ${lead > 0 ? "ahead" : "behind"}` : "Neck and neck"}
                   </span>
                 ) : rival ? (
                   <RivalChip rival={rival} cpm={snapshot.cpm} elapsedMs={snapshot.elapsedMs} />
@@ -297,6 +323,8 @@ export function GameScreen({
                     return (
                       <span
                         key={`${index}-${done ? "d" : wrong ? `w-${shown}` : cursor ? "c" : "p"}-${snapshot.wordsCompleted}`}
+                        style={ghost && snapshot.completedChars + index < rivalPosition
+                          ? { boxShadow: "0 4px 0 #c4a5ff" } : undefined}
                         data-kana-cell
                         data-state={done ? "done" : close ? "almost" : wrong ? "wrong" : "pending"}
                         className={`grid shrink-0 place-items-center border-2 font-jp font-black leading-none transition-colors duration-150 ${sizeClass} ${
@@ -327,7 +355,7 @@ export function GameScreen({
               <div className="game-word-footer relative flex items-center justify-between gap-3 border-t border-cream/10 pt-3">
                 <span className="inline-flex items-center gap-1.5 truncate font-display text-[0.62rem] font-bold uppercase tracking-[0.16em] text-cream/45">
                   <Gauge className="size-3.5 shrink-0" aria-hidden />
-                  {Math.min(snapshot.completedChars, snapshot.limit)} / {snapshot.limit} kana banked
+                  {snapshot.completedChars} / {ghost?.total ?? snapshot.limit} kana banked
                 </span>
                 <span className="shrink-0 truncate text-xs text-cream/45">
                   Next: <span className="font-jp font-bold text-cream/75">{snapshot.nextWord?.spelling ?? "—"}</span>
@@ -391,8 +419,8 @@ export function GameScreen({
               Take a <span className="font-serif text-[1.12em] font-normal italic text-flame">breath.</span>
             </h2>
             <p className="mx-auto mt-3 max-w-xs text-[0.93rem] leading-relaxed text-muted">
-              The clock is stopped. Pausing ends your ranked attempt, so paused sprints are unranked. Resume to keep
-              typing.
+              {ghost ? "Both clocks are stopped. Resume to finish without a race result, or restart to race again."
+                : "The clock is stopped. Pausing ends your ranked attempt, so paused sprints are unranked. Resume to keep typing."}
             </p>
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-ink/12 bg-paper/80 p-3">

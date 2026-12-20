@@ -43,7 +43,7 @@ function jsonError(status: number, code: string, message: string, extraHeaders?:
   return Response.json({ error: { code, message } }, { status, headers });
 }
 
-function handleError(error: unknown): Response {
+export function handleError(error: unknown): Response {
   if (error instanceof LeaderboardError) {
     const headers: Record<string, string> = {};
     if (error.status === 429) headers["Retry-After"] = "60";
@@ -74,7 +74,7 @@ function getCookie(request: Request, name: string): string | null {
   return null;
 }
 
-function getClientIp(request: Request): string {
+export function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
@@ -106,7 +106,7 @@ function requestHost(request: Request): string {
   }
 }
 
-function isAllowedOrigin(request: Request): boolean {
+export function isAllowedOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
   let parsed: URL;
@@ -137,7 +137,7 @@ function buildPlayerCookie(token: string, request: Request): string {
   return parts.join("; ");
 }
 
-async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+export async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
   const contentType = request.headers.get("content-type");
   if (!contentType || !contentType.toLowerCase().includes("application/json")) {
     throw new LeaderboardError(415, "unsupported_media_type", "Content-Type must be application/json");

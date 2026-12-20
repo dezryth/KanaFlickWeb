@@ -332,11 +332,11 @@ export async function renderResultOg(input: ResultOgInput): Promise<ImageRespons
             {input.ranks && input.date ? (
               <div style={{ display: "flex", flexDirection: "column", marginTop: 14, fontFamily: "Bricolage" }}>
                 <div style={{ display: "flex", fontSize: 28, fontWeight: 800, color: FLAME }}>{cardRankLine(input.ranks)}</div>
-                <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: INK }}>Leaderboard positions as of {input.date} UTC · kanaflick.com</div>
+                <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: INK }}>As of {input.date} UTC · {input.shareCode?.startsWith("g-") ? `kanaflick.com/r/${input.shareCode}` : "kanaflick.com"}</div>
               </div>
             ) : <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
               <div style={{ display: "flex", alignItems: "center", fontFamily: "Bricolage", fontWeight: 500, fontSize: 22, color: "rgba(23,32,58,0.66)" }}>
-                <span style={{ fontWeight: 800, color: FLAME }}>Think you can flick faster?</span>
+                <span style={{ fontWeight: 800, color: FLAME }}>{input.shareCode?.startsWith("g-") ? "Race my ghost!" : "Think you can flick faster?"}</span>
                 <span style={{ marginLeft: 10 }}>→ kanaflick.com</span>
               </div>
               {input.shareCode ? (

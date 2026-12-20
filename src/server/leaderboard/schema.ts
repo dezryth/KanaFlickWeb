@@ -43,4 +43,9 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS leaderboard_country_rank_idx
     ON leaderboard_country_scores (country, best_cpm DESC, best_at ASC)`,
+  `CREATE TABLE IF NOT EXISTS ghost_replays (
+    code TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+  )`,
 ];

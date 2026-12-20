@@ -49,6 +49,7 @@ export default defineConfig({
     },
   ],
   webServer: {
+    env: { KANAFLICK_E2E_REPLAYS: "1" },
     command: `npm run build && npm run start -- -p ${PORT}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,

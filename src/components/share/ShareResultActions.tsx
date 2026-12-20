@@ -83,7 +83,7 @@ export function ShareResultActions({ code, name, cpm, challengeHref, text, canon
       <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
         <Link href={challengeHref} className="btn btn-gold btn-lg">
           <Swords className="size-5" aria-hidden />
-          Beat {name}&apos;s {cpm.toFixed(1)} CPM
+          {challengeHref.includes("?ghost=") ? `Race ${name}’s ghost` : `Beat ${name}'s ${cpm.toFixed(1)} CPM`}
         </Link>
         <button type="button" onClick={copy} className="btn btn-lg border-cream/25 bg-cream/[0.06] text-cream shadow-none hover:border-gold hover:text-gold">
           {copied ? <Check className="size-5" aria-hidden /> : <Copy className="size-5" aria-hidden />}

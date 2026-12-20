@@ -50,7 +50,7 @@ export async function fillUsername(page: Page, name: string): Promise<void> {
 /** Checks the lobby start button is enabled and starts the 60-kana sprint. */
 export async function startSprint(page: Page, name?: string): Promise<void> {
   if (name !== undefined) await fillUsername(page, name);
-  const start = page.getByRole("button", { name: /start 60-kana sprint/i });
+  const start = page.getByRole("button", { name: /start (60-kana sprint|ghost race)/i });
   await expect(start).toBeEnabled({ timeout: 15_000 });
   await start.click();
   await expect(page.locator("[data-kana-cell]").first()).toBeVisible();

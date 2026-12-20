@@ -21,7 +21,7 @@ export function resultImagePath(code: string): string {
 
 /** Friendly download filename for a result image. */
 export function resultImageFilename(code: string): string {
-  return `kanaflick-${code}.png`;
+  return `kanaflick-${code.slice(0, 48)}.png`;
 }
 
 export function resultImageFilenameForGrade(grade: string, cpm: number): string {

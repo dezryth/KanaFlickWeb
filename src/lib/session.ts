@@ -123,6 +123,15 @@ export class KanaSession {
     return this.words[this.index] ?? null;
   }
 
+  /** Map absolute ghost progress back to the word and the next kana. */
+  wordAtPosition(position: number) {
+    for (const { spelling } of this.words) {
+      if (position < spelling.length) return { spelling, offset: position };
+      position -= spelling.length;
+    }
+    return null;
+  }
+
   /** Replaces the input buffer from the native Japanese keyboard / IME. */
   setInput(value: string): void {
     if (this.phase !== "playing") return;

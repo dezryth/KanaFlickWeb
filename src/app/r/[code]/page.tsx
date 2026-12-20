@@ -1,3 +1,4 @@
+import { resolveShare } from "@/server/replays";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +7,7 @@ import { Logo } from "@/components/site/Logo";
 import { ShareCardArt } from "@/components/share/ShareCardArt";
 import { ShareResultActions } from "@/components/share/ShareResultActions";
 import { formatCpm } from "@/lib/ranks";
-import { buildShareText, cardRankLine, challengeHref, decodeShareCode, sharePath } from "@/lib/share";
+import { buildShareText, cardRankLine, challengeHref, sharePath } from "@/lib/share";
 
 interface SharePageProps {
   params: Promise<{ code: string }>;
@@ -16,7 +17,7 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://kanaflick.com").re
 
 export async function generateMetadata({ params }: SharePageProps): Promise<Metadata> {
   const { code } = await params;
-  const payload = decodeShareCode(code);
+  const payload = await resolveShare(code);
   if (!payload) {
     return {
       title: "Result card not found",
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
   const ogImageUrl = `${pageUrl}/opengraph-image`;
   const twitterImageUrl = `${pageUrl}/twitter-image`;
   const title = `${payload.name} hit ${payload.grade} rank — ${formatCpm(payload.cpm)} CPM`;
-  const socialTitle = `${title} on KanaFlick`;
+  const socialTitle = payload.ghost ? `Race ${payload.name}’s ghost · ${payload.kana} kana in ${(payload.ghost.finish / 1000).toFixed(3)}s` : `${title} on KanaFlick`;
   const description = `${payload.name} typed ${payload.kana} kana in ${payload.seconds.toFixed(1)}s — ${formatCpm(payload.cpm)} CPM in the free 60-kana KanaFlick sprint. Think you can flick faster? Play for free and beat their score.`;
   const ranks = payload.ranks ? ` ${cardRankLine(payload.ranks)} as of ${payload.date} UTC.` : "";
   const imageAlt = `${payload.name}'s KanaFlick result card: Grade ${payload.grade}, ${formatCpm(payload.cpm)} CPM in ${payload.seconds.toFixed(1)}s.${ranks} Think you can flick faster?`;
@@ -76,12 +77,12 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
 
 export default async function SharePage({ params }: SharePageProps) {
   const { code } = await params;
-  const payload = decodeShareCode(code);
+  const payload = await resolveShare(code);
   if (!payload) notFound();
 
   const grade = payload.grade;
   const text = buildShareText(payload);
-  const challenge = challengeHref({ name: payload.name, cpm: payload.cpm });
+  const challenge = payload.ghost ? `/play?ghost=${code}` : challengeHref({ name: payload.name, cpm: payload.cpm });
   const canonicalUrl = `${siteUrl}${sharePath(code)}`;
 
   return (
@@ -122,7 +123,7 @@ export default async function SharePage({ params }: SharePageProps) {
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-[1.02rem] leading-relaxed text-cream/70">
             {payload.name} typed {payload.kana} kana in {payload.seconds.toFixed(1)} seconds — that&apos;s{" "}
-            {formatCpm(payload.cpm)} kana per minute. Take the same free 60-kana sprint and see if you can beat it. No
+            {formatCpm(payload.cpm)} kana per minute. {payload.ghost ? "Race their ghost on the same words, kana by kana." : "Take the free sprint and see if you can beat it."} No
             sign-up needed.
           </p>
         </div>

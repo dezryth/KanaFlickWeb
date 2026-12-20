@@ -11,16 +11,24 @@ import {
 } from "./helpers";
 
 /** Types a whole 60-kana sprint with the native keyboard capture field. */
-async function completeRunWithKeyboard(page: Page, options: { pacePerKanaMs?: number } = {}): Promise<number> {
+async function completeRunWithKeyboard(page: Page, options: { pacePerKanaMs?: number; targets?: string[] } = {}): Promise<number> {
   const pace = options.pacePerKanaMs ?? 0;
   let words = 0;
   for (let i = 0; i < 80; i++) {
     if (await isOnResultsPage(page)) break;
     const target = await readTarget(page);
-    await typeCurrentWordWithKeyboard(page);
+    options.targets?.push(target);
+    if (pace && options.targets) {
+      for (const kana of target) {
+        await page.keyboard.insertText(kana);
+        await page.waitForTimeout(pace);
+      }
+    } else {
+      await typeCurrentWordWithKeyboard(page);
+    }
     words += 1;
     if (await isOnResultsPage(page)) break;
-    if (pace > 0) {
+    if (pace > 0 && !options.targets) {
       // Pause between words so the active clock produces a human-scale CPM.
       await page.waitForTimeout(Math.max(650, target.length * pace));
     }
@@ -212,7 +220,8 @@ test("60-kana sprint with native keyboard → synced result card → share metad
   await expect(page.locator("[data-flick-key]")).toHaveCount(0);
   await expect(page.getByText(/Unranked sprint/i)).toHaveCount(0);
 
-  const words = await completeRunWithKeyboard(page, { pacePerKanaMs: 165 });
+  const targets: string[] = [];
+  const words = await completeRunWithKeyboard(page, { pacePerKanaMs: 165, targets });
   expect(words).toBeGreaterThanOrEqual(6);
   expect(board.starts).toEqual(["Scott"]);
   expect(board.finishes).toHaveLength(1);
@@ -233,8 +242,9 @@ test("60-kana sprint with native keyboard → synced result card → share metad
   expect(stored[0].cpm).toBeLessThan(500);
 
   // Copy link works and matches the generated share code.
+  await page.getByRole("button", { name: "Create ghost link" }).click();
   const code = await readShareCode(page);
-  expect(code.length).toBeLessThan(45);
+  expect(code).toMatch(/^g-[A-Za-z0-9_-]{12}$/);
   await page.getByRole("button", { name: "Copy result link" }).click();
   await expect(page.getByText("Result link copied", { exact: false })).toBeVisible();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
@@ -268,20 +278,36 @@ test("60-kana sprint with native keyboard → synced result card → share metad
     expect((await response.body()).length).toBeGreaterThan(20_000);
   }
 
-  // Challenge CTA drops the friend into the sprint lobby against Scott's CPM.
-  const challengeCta = share.getByRole("link", { name: /Beat Scott's .* CPM/i });
+  // A shared run must replay the same sequence without starting another ranked run.
+  const challengeCta = share.getByRole("link", { name: /Race Scott’s ghost/i });
   const challengeHref = await challengeCta.getAttribute("href");
-  expect(challengeHref).toMatch(/^\/play\?mode=ranked&vs=\d+\.\d&name=Scott$/);
+  expect(challengeHref).toMatch(/^\/play\?ghost=[\w-]+$/);
   await challengeCta.click();
-  await share.waitForURL(/\/play\?mode=ranked&vs=/);
+  await share.waitForURL(/\/play\?ghost=/);
   await expect(share.getByText(/Challenge from Scott/i)).toBeVisible();
   await expect(share.getByText(/Target: \d+\.\d/)).toBeVisible();
   await startSprint(share, "Rival");
   await expect(share.locator("input[aria-label='Kana input']")).toBeFocused();
   // Type the first kana of the word: the live rival readout appears.
   const target = await readTarget(share);
+  expect(target).toBe(targets[0]);
   await share.keyboard.insertText(target[0]);
-  await expect(share.getByText(/Ahead of Scott|Behind Scott/i)).toBeVisible();
+  await expect(share.locator("[data-ghost-position]")).toHaveAttribute("data-ghost-position", /[1-9]/);
+  await expect(share.locator("[data-kana-cell]").first()).toHaveCSS("box-shadow", /196, 165, 255/);
+  if (target.length > 1) await share.keyboard.insertText(target.slice(1));
+  const replayTargets: string[] = [target];
+  await completeRunWithKeyboard(share, { targets: replayTargets });
+  expect(replayTargets).toEqual(targets);
+  await expect(share.getByText("Ghost race · Unranked")).toBeVisible();
+  await expect(share.getByRole("img", { name: /Correct kana over time/ })).toBeVisible();
+  expect(board.starts).toEqual(["Scott"]);
+  expect(board.finishes).toHaveLength(1);
+  await share.getByRole("button", { name: "Create ghost link" }).click();
+  const rematchCode = await readShareCode(share);
+  expect(rematchCode).toMatch(/^g-[A-Za-z0-9_-]{12}$/);
+  expect(rematchCode).not.toBe(code);
+  await share.getByRole("button", { name: "Race again" }).click();
+  expect(await readTarget(share)).toBe(targets[0]);
   await share.close();
 
   // The board reflects the synced tagged name back in the lobby.

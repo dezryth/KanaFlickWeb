@@ -279,7 +279,7 @@ export function ReadyScreen({
                 <div className="relative min-w-0 flex-1">
                   <p className="font-display text-[0.62rem] font-bold uppercase tracking-[0.2em] text-gold">Challenge from {rival.name}</p>
                   <p className="mt-1 font-display text-[1.12rem] font-bold leading-snug text-cream">
-                    {rival.name} set <span className="text-gold">{formatCpm(rival.cpm)} CPM</span>. Beat it in one 60-kana sprint.
+                    {rival.name} set <span className="text-gold">{formatCpm(rival.cpm)} CPM</span>. {rival.ghost ? `Race their ghost over the same ${rival.ghost.total} kana.` : "Beat it in one 60-kana sprint."}
                   </p>
                 </div>
                 <span className="relative shrink-0 rounded-full border border-gold/35 bg-gold/10 px-3 py-1.5 font-display text-xs font-bold text-gold">
@@ -305,8 +305,8 @@ export function ReadyScreen({
             </h1>
 
             <p className="mt-5 max-w-xl text-[1.03rem] leading-relaxed text-ink/75">
-              Type the kana for each word. The clock starts on your first key, and pausing makes the sprint unranked.
-              Finish the word that takes you to 60 kana or more to lock in your score on the leaderboard.
+              {rival?.ghost ? <>Your first key starts both clocks. Follow the purple trail to see each kana your rival reached. Ghost races are unranked. <Link href="/play" className="link-underline font-bold">Play a ranked sprint</Link></> : <>Type the kana for each word. The clock starts on your first key, and pausing makes the sprint unranked.
+              Finish the word that takes you to 60 kana or more to lock in your score on the leaderboard.</>}
             </p>
 
             {!online ? (
@@ -357,7 +357,7 @@ export function ReadyScreen({
                 </span>
               </div>
               <p id="player-name-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
-                Online scores show your name and tag publicly. Your IP helps place you on a country board. No GPS access needed.
+                {rival?.ghost ? "Your name appears on your shared replay." : "Online scores show your name and tag publicly. Your IP helps place you on a country board. No GPS access needed."}
               </p>
               {usernameError ? (
                 <p role="alert" className="mt-2 text-xs font-semibold text-flame">
@@ -377,7 +377,7 @@ export function ReadyScreen({
                   ) : (
                     <Play className="size-5 fill-current" aria-hidden />
                   )}
-                  {wordsError ? "Words failed to load" : !wordsLoaded ? "Loading 8,337 words…" : "Start 60-kana sprint"}
+                  {wordsError ? "Words failed to load" : !wordsLoaded ? "Loading 8,337 words…" : rival?.ghost ? "Start ghost race" : "Start 60-kana sprint"}
                   {wordsLoaded && !wordsError ? <ArrowRight className="size-5" aria-hidden /> : null}
                 </button>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/60">
@@ -404,7 +404,7 @@ export function ReadyScreen({
             ) : null}
 
             <p className="mt-5 max-w-xl text-[0.82rem] leading-relaxed text-muted">
-              {rival
+              {rival?.ghost ? `Time to beat: ${(rival.ghost.finish / 1000).toFixed(3)}s. ` : rival
                 ? `${rival.name}'s challenge is scored on your 60-kana sprint CPM. `
                 : "CPM counts only correct kana. Typos cost time, never extra points. Your grade uses the unrounded score. "}
               <Link href="/install#keyboard" className="link-underline font-bold text-flame">

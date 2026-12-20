@@ -23,7 +23,13 @@ Try typing **さかな** (fish). Romaji takes six letters, *s-a-k-a-n-a*. On a J
 
 Open the [leaderboard](https://kanaflick.com/play#leaderboard) and choose Global or a country. Each country tracks your best eligible sprint completed there. Vercel estimates your country from your IP address, so a VPN may change the result. Scores store the country code without the IP address. Earlier scores and runs without a country stay on the global board only.
 
-The fastest eligible score for each player appears on the leaderboard. Players with the same nickname get different tags. A private browser cookie identifies you. Clearing site data, switching browsers or installing the app in a separate browser profile can give you a new identity. Challenge links contain the nickname and result, so use a name you’re happy to share.
+The fastest eligible score for each player appears on the leaderboard. Players with the same nickname get different tags. A private browser cookie identifies you. Clearing site data, switching browsers or installing the app in a separate browser profile can give you a new identity. Challenge links include your nickname, result, dictionary IDs and timed changes in correct kana count. Raw keystrokes stay on your device.
+
+### Ghost races
+
+Open a new shared result and choose **Race their ghost**. The first input starts both clocks. Purple marks the rival’s progress and gold marks yours. Every rematch uses the same words and finish line. Replayable races are excluded from the leaderboards and personal records. Older links without timing data still offer a CPM challenge.
+
+Choose **Create ghost link** to store a compact replay in Neon. Short links reference unverified replays. Card-only sharing skips replay storage. The [replay format](src/lib/ghost.ts) uses dictionary version 1, so preserve the order and readings of existing entries. Runs exceeding 300 progress changes fall back to a score-only link.
 
 [Install KanaFlick](https://kanaflick.com/install) on your home screen for quick access. Open the game online first to cache it. Offline and paused runs are unranked.
 

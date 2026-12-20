@@ -32,7 +32,10 @@ import type { RunResult, SessionMode } from "@/lib/session";
 import { buildShareText, DEFAULT_NICKNAME, encodeShareCode, sanitizeNickname, type Rival, type CardRanks } from "@/lib/share";
 import { type CpmRecord, type RecordStatus } from "@/lib/storage";
 
+import type { Ghost } from "@/lib/ghost";
+
 export interface FinishedRun {
+  ghost?: Ghost;
   ranks?: CardRanks;
   result: RunResult;
   recordStatus: RecordStatus | null;
@@ -221,7 +224,12 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
   const cpmTenths = Math.round(result.cpm * 10) / 10;
   const secondsTenths = Math.round(seconds * 10) / 10;
 
-  const code = useMemo(
+  const [shortCode, setShortCode] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishFailed, setPublishFailed] = useState(false);
+  const [scoreOnly, setScoreOnly] = useState(false);
+  const includeGhost = run.ghost && !scoreOnly;
+  const packed = useMemo(
     () =>
       encodeShareCode({
         name: displayName,
@@ -229,17 +237,37 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
         seconds,
         words: result.wordsCompleted,
         kana: result.completedChars,
+        ghost: scoreOnly ? undefined : run.ghost,
         ranks: run.ranks,
         date: run.date.slice(0, 10),
       }),
-    [displayName, result.completedChars, result.cpm, result.wordsCompleted, run.date, run.ranks, seconds],
+    [displayName, result.completedChars, result.cpm, result.wordsCompleted, run.date, run.ranks, run.ghost, scoreOnly, seconds],
   );
 
+  async function publish() {
+    setPublishing(true);
+    setPublishFailed(false);
+    try {
+      const response = await fetch("/api/replays", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packed }), signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error("Replay unavailable");
+      const { code } = await response.json();
+      if (!/^g-[A-Za-z0-9_-]{12}$/.test(code)) throw new Error("Invalid replay ID");
+      setShortCode(code);
+    } catch {
+      setPublishFailed(true);
+    } finally {
+      setPublishing(false);
+    }
+  }
+  const code = includeGhost ? shortCode : packed;
   const shareUrl = `${origin || "https://kanaflick.com"}/r/${code}`;
   const imagePath = resultImagePath(code);
   const imageFilename = resultImageFilenameForGrade(result.grade, cpmTenths);
   const shareImage = usePreloadedResultImage(code, imageFilename, canNativeShare);
-  const text = buildShareText({ cpm: cpmTenths, seconds: secondsTenths, grade: result.grade });
+  const text = buildShareText({ ghost: scoreOnly ? undefined : run.ghost, cpm: cpmTenths, seconds: secondsTenths, grade: result.grade });
   const targets = useMemo(() => buildSocialTargets(shareUrl, text), [shareUrl, text]);
 
   const flashCopied = () => {
@@ -282,7 +310,13 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
   const RibbonIcon = ribbon.icon;
 
   let rivalVerdict: { tone: "win" | "lose" | "tie"; text: string } | null = null;
-  if (rival) {
+  if (rival?.ghost) {
+    const gap = rival.ghost.finish - Math.round(result.elapsedMs);
+    const margin = (Math.abs(gap) / 1000).toFixed(3);
+    rivalVerdict = gap === 0 ? { tone: "tie", text: `Photo finish! You tied ${rival.name}.` }
+      : gap > 0 ? { tone: "win", text: `You beat ${rival.name} by ${margin}s!` }
+      : { tone: "lose", text: `${rival.name} finished ${margin}s ahead.` };
+  } else if (rival) {
     const delta = result.cpm - rival.cpm;
     if (Math.abs(delta) < 0.05) {
       rivalVerdict = { tone: "tie", text: `Dead heat with ${rival.name} — you both average ${formatCpm(rival.cpm)} CPM.` };
@@ -315,7 +349,7 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                 {ribbon.label}
               </span>
               <span className="text-xs font-semibold text-muted">
-                {rankedDoneLabel(recordStatus, best, result.cpm)}
+                {rival?.ghost ? "Ghost race · Unranked" : rankedDoneLabel(recordStatus, best, result.cpm)}
               </span>
             </div>
 
@@ -363,7 +397,8 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
               <StatTile label="Words" value={String(result.wordsCompleted)} />
             </div>
 
-            {next && best ? (
+            {rival?.ghost && run.ghost && <RaceChart you={run.ghost} rival={rival} />}
+            {next && best && !rival?.ghost ? (
               <div className="relative mt-4 flex items-center justify-between gap-3 rounded-2xl border border-ink/12 bg-cream/70 px-4 py-3 text-sm">
                 <span className="text-muted">
                   Next target: <strong className="font-bold text-ink">{next.grade}</strong> at {next.minimumCpm} CPM
@@ -377,7 +412,7 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
             <div className="relative mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
               <button type="button" onClick={onPlayAgain} className="btn btn-primary">
                 <RotateCcw className="size-4" aria-hidden />
-                Run it again
+                {rival?.ghost ? "Race again" : "Run it again"}
               </button>
               <button type="button" onClick={onBackToMenu} className="btn btn-ghost">
                 Back to menu
@@ -428,6 +463,16 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                 </span>
               </div>
 
+              {!code ? (
+                <div className="mt-4 space-y-3">
+                  <button type="button" onClick={publish} disabled={publishing} className="btn btn-primary w-full">
+                    <Swords className="size-4" />{publishing ? "Creating link…" : publishFailed ? "Retry ghost link" : "Create ghost link"}
+                  </button>
+                  {publishFailed && <p role="alert" className="text-sm text-flame">Couldn’t save the replay. Retry or share just the card.</p>}
+                  <button type="button" disabled={publishing} onClick={() => setScoreOnly(true)} className="w-full text-sm font-bold underline">Share or save just the card</button>
+                </div>
+              ) : <>
+              {shortCode && <p className="mt-4 break-all text-center font-mono text-sm font-bold text-moss">kanaflick.com/r/{shortCode}</p>}
               <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
                 <button type="button" onClick={primaryShare} className="btn btn-primary flex-1">
                   {canNativeShare ? <Share2 className="size-4" aria-hidden /> : copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
@@ -474,10 +519,14 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                 </div>
               </div>
 
+              {scoreOnly && run.ghost && (
+                <button type="button" className="mt-4 text-sm font-bold underline" onClick={() => { setScoreOnly(false); setCopied(false); }}>
+                  Create a ghost link instead
+                </button>
+              )}
+              </>}
               <p className="mt-4 rounded-2xl border border-ink/10 bg-paper/70 px-3.5 py-3 text-xs leading-relaxed text-muted">
-                <strong className="font-bold text-ink">How the challenge works:</strong> your link packs this run into the URL
-                and unfurls with its own result graphic. Whoever opens it can play for free and race your exact{" "}
-                {formatCpm(cpmTenths)} CPM — live ahead-or-behind readout included.
+                {includeGhost ? "A ghost link saves your name, result, words and kana timing. Anyone with the link can race your ghost. Rematches are unranked." : "Friends can challenge your average speed on a fresh sprint."}
               </p>
 
               <p className="sr-only" role="status" aria-live="polite">
@@ -501,4 +550,27 @@ function rankedDoneLabel(status: RecordStatus | null, best: CpmRecord | null, cp
   return gap > 0
     ? `${formatCpm(gap)} CPM below your best of ${formatCpm(best.cpm)} CPM on this device.`
     : "You matched your best on this device.";
+}
+
+function RaceChart({ you, rival }: { you: Ghost; rival: Rival }) {
+  const ghost = rival.ghost;
+  if (!ghost) return null;
+  const duration = Math.max(you.finish, ghost.finish);
+  const trace = (race: Ghost) => "M0 100 " + race.splits.map(({ ms, position }) =>
+    `H${(ms * 320 / duration).toFixed(1)} V${(100 - position * 100 / race.total).toFixed(1)}`
+  ).join(" ");
+  return (
+    <figure className="mt-4 rounded-2xl bg-ink p-4 text-cream">
+      <figcaption className="flex flex-wrap justify-between gap-2 text-sm font-bold">
+        <span className="text-gold">You · {(you.finish / 1000).toFixed(3)}s</span>
+        <span className="break-all text-violet-300">{rival.name} · {(ghost.finish / 1000).toFixed(3)}s</span>
+      </figcaption>
+      <svg viewBox="-2 -3 324 106" className="my-3 w-full" role="img" aria-label="Correct kana over time, gold for you and purple for your rival">
+        <path d="M0 0H320 M0 50H320 M0 100H320" stroke="white" opacity=".2" strokeDasharray="4 4" />
+        <path d={trace(ghost)} stroke="#c4a5ff" strokeWidth="3" fill="none" />
+        <path d={trace(you)} stroke="#ffd28b" strokeWidth="2" fill="none" />
+      </svg>
+      <div className="flex justify-between text-xs text-cream/75"><span>Start</span><span>{you.total} kana · Finish</span></div>
+    </figure>
+  );
 }
