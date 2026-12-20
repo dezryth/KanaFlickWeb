@@ -34,6 +34,7 @@ interface GameScreenProps {
   onFinish: (engine: KanaSession, result: RunResult) => void;
   onRestart: () => void;
   onQuit: () => void;
+  onSkip: () => void;
   /** Focuses the capture field in PlayApp (opens the native keyboard on mobile). */
   onRequestFocus: () => void;
 }
@@ -86,9 +87,11 @@ export function GameScreen({
   onFinish,
   onRestart,
   onQuit,
+  onSkip,
   onRequestFocus,
 }: GameScreenProps) {
   const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+  const practice = snapshot.mode === "practice";
   const ghost = rival?.ghost;
   const rivalPosition = ghost && (snapshot.timerRunning || snapshot.elapsedMs > 0)
     ? positionAt(ghost.splits, snapshot.elapsedMs) : 0;
@@ -190,7 +193,7 @@ export function GameScreen({
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
-      <h1 className="sr-only">60-kana sprint in progress</h1>
+      <h1 className="sr-only">{practice ? "Practice in progress" : "60-kana sprint in progress"}</h1>
       <div className="sunburst pointer-events-none absolute inset-0 opacity-55" aria-hidden />
       <div className="grid-paper pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(to_bottom,#000,transparent_70%)]" aria-hidden />
 
@@ -199,6 +202,12 @@ export function GameScreen({
           {/* Left: HUD + word stage */}
           <div className="flex min-w-0 flex-col gap-3.5">
             <div className="flex items-stretch overflow-hidden rounded-[22px] border-2 border-ink bg-cream shadow-[4px_4px_0_0_#17203a]">
+              {practice ? <>
+                <Metric label="Words" value={String(snapshot.wordsCompleted)} />
+                <Metric label="Kana" value={String(snapshot.correctChars)} />
+                <button type="button" onClick={onSkip} className="px-3 font-bold text-flame">Skip</button>
+                <button type="button" onClick={() => engine.end()} className="px-3 font-bold">End</button>
+              </> : <>
               <Metric label="Time" value={formatClock(snapshot.elapsedMs)} />
               <div className="w-[2px] shrink-0 bg-ink/10" aria-hidden />
               <Metric label="CPM" value={formatCpm(snapshot.cpm)} />
@@ -209,6 +218,7 @@ export function GameScreen({
                 label="Kana"
                 value={`${Math.min(snapshot.correctChars, ghost?.total ?? snapshot.limit)}/${ghost?.total ?? snapshot.limit}`}
               />
+              </>}
               <div className="flex shrink-0 items-center border-l-2 border-ink/10 px-2 sm:px-3">
                 <button
                   type="button"
@@ -274,7 +284,7 @@ export function GameScreen({
                     </div>
                   ) : (
                     <span className="truncate font-display text-[0.62rem] font-bold uppercase tracking-[0.18em] text-gold">
-                      60-kana sprint · word {snapshot.wordsCompleted + 1}
+                      {practice ? "Practice & Learn" : `60-kana sprint · word ${snapshot.wordsCompleted + 1}`}
                     </span>
                   )}
                 </div>
@@ -283,7 +293,7 @@ export function GameScreen({
                     <span className="font-jp">{typed} → {expected}</span>
                     {modifierHint}
                   </span>
-                ) : ghost ? (
+                ) : practice ? <span className="text-xs font-bold text-cream/70">At your pace</span> : ghost ? (
                   <span data-ghost-position={rivalPosition} className="shrink-0 rounded-full bg-violet-300/15 px-3 py-1 text-xs font-bold text-violet-200">
                     {rivalPosition === ghost.total ? "Ghost finished" : lead ? `${Math.abs(lead)} kana ${lead > 0 ? "ahead" : "behind"}` : "Neck and neck"}
                   </span>
@@ -355,7 +365,7 @@ export function GameScreen({
               <div className="game-word-footer relative flex items-center justify-between gap-3 border-t border-cream/10 pt-3">
                 <span className="inline-flex items-center gap-1.5 truncate font-display text-[0.62rem] font-bold uppercase tracking-[0.16em] text-cream/45">
                   <Gauge className="size-3.5 shrink-0" aria-hidden />
-                  {snapshot.completedChars} / {ghost?.total ?? snapshot.limit} kana banked
+                  {snapshot.completedChars}{!practice && ` / ${ghost?.total ?? snapshot.limit}`} kana banked
                 </span>
                 <span className="shrink-0 truncate text-xs text-cream/45">
                   Next: <span className="font-jp font-bold text-cream/75">{snapshot.nextWord?.spelling ?? "—"}</span>
@@ -419,7 +429,7 @@ export function GameScreen({
               Take a <span className="font-serif text-[1.12em] font-normal italic text-flame">breath.</span>
             </h2>
             <p className="mx-auto mt-3 max-w-xs text-[0.93rem] leading-relaxed text-muted">
-              {ghost ? "Both clocks are stopped. Resume to finish without a race result, or restart to race again."
+              {practice ? "Resume whenever you like or finish to see your totals." : ghost ? "Both clocks are stopped. Resume to finish without a race result, or restart to race again."
                 : "The clock is stopped. Pausing ends your ranked attempt, so paused sprints are unranked. Resume to keep typing."}
             </p>
 
@@ -450,9 +460,9 @@ export function GameScreen({
                   <RotateCcw className="size-4" aria-hidden />
                   Restart
                 </button>
-                <button type="button" onClick={onQuit} className="btn btn-outline btn-sm w-full text-flame">
+                <button type="button" onClick={practice ? () => engine.end() : onQuit} className="btn btn-outline btn-sm w-full text-flame">
                   <X className="size-4" aria-hidden />
-                  Quit run
+                  {practice ? "End practice" : "Quit run"}
                 </button>
               </div>
             </div>

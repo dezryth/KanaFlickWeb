@@ -62,13 +62,15 @@ export interface KanaSessionOptions {
   words: readonly WordEntry[];
   mode: SessionMode;
   limit?: number;
+  refill?: () => WordEntry[];
   now?: () => number;
 }
 
 const MAX_IME_INPUT = 64;
 
 export class KanaSession {
-  private readonly words: readonly WordEntry[];
+  private words: readonly WordEntry[];
+  private readonly refill?: () => WordEntry[];
   private readonly mode: SessionMode;
   private readonly limit: number;
   private readonly now: () => number;
@@ -90,6 +92,7 @@ export class KanaSession {
 
   constructor(options: KanaSessionOptions) {
     this.words = options.words;
+    if (options.mode === "practice") this.refill = options.refill;
     this.mode = options.mode;
     this.limit = options.limit ?? RANKED_CHARACTER_LIMIT;
     this.now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
@@ -132,6 +135,23 @@ export class KanaSession {
     return null;
   }
 
+  private advanceWord() {
+    this.rawInput = "";
+    this.convertedInput = "";
+    this.prefixLength = 0;
+    this.index++;
+    if (this.index >= this.words.length && this.refill) {
+      this.words = this.refill();
+      this.index = 0;
+    }
+  }
+
+  skipPracticeWord() {
+    if (!this.refill || this.phase !== "playing") return;
+    this.advanceWord();
+    this.rebuildAndEmit();
+  }
+
   /** Replaces the input buffer from the native Japanese keyboard / IME. */
   setInput(value: string): void {
     if (this.phase !== "playing") return;
@@ -155,10 +175,7 @@ export class KanaSession {
       // matching CustomEntry.ProcessInput in the mobile app.
       this.wordsCompleted += 1;
       this.completedChars += target.length;
-      this.index += 1;
-      this.rawInput = "";
-      this.convertedInput = "";
-      this.prefixLength = 0;
+      this.advanceWord();
 
       if (this.mode === "ranked" && this.completedChars >= this.limit) {
         this.freezeClock();

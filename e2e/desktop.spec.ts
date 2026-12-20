@@ -114,7 +114,7 @@ test("install page: device tabs switch panels and the unified sprint lobby hydra
   // Old mode URLs resolve to the single 60-kana sprint lobby and hydrate.
   await page.goto("/play?mode=practice");
   await expect(page.getByRole("heading", { level: 1, name: /Sixty kana/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /practice/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /practice & learn/i })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /start 60-kana sprint/i })).toBeDisabled();
   await fillUsername(page, "Hydration");
   await expect(page.getByRole("button", { name: /start 60-kana sprint/i })).toBeEnabled();
@@ -137,7 +137,7 @@ test("lobby requires a persisted username and shows the tagged leaderboard", asy
   await expect(page.getByText("Yuki #7K3Q")).toBeVisible();
   await expect(page.getByText("Scott #AB12")).toBeVisible();
   await expect(page.getByText(/leaderboard is warming up/i)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /practice/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /practice & learn/i })).toHaveCount(1);
 
   await fillUsername(page, "Scott");
   await expect(start).toBeEnabled();
@@ -320,7 +320,7 @@ test("60-kana sprint: pause voids ranking and settings use only the device keybo
   test.setTimeout(150_000);
   const board = await mockLeaderboard(context);
   await page.goto("/play?mode=practice");
-  await expect(page.getByRole("button", { name: /practice/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /practice & learn/i })).toHaveCount(1);
   await startSprint(page, "Pause Tester");
   const field = page.locator("input[aria-label='Kana input']");
   await expect(field).toBeFocused();

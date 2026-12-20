@@ -276,3 +276,23 @@ test("modifier feedback distinguishes ぼ from a typo before ぽ", async ({ page
     await expect(page.getByText("Tap 小 once")).toHaveCount(0);
   }
 });
+
+test("practice reshuffles past 60 kana with no username or ranking", async ({ page, context }) => {
+  const board = await mockLeaderboard(context);
+  await page.route("**/data/words.json", route => route.fulfill({ json: [
+    { Spelling: "ありがとう", Definition: "thank you" },
+    { Spelling: "こんにちは", Definition: "hello" },
+  ] }));
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Practice & Learn" }).tap();
+  await expect(page.locator(".game-definition")).toBeVisible();
+  await page.getByRole("button", { name: "Skip", exact: true }).tap();
+  for (let i = 0; i < 13; i++) await typeCurrentWordWithKeyboard(page);
+  await page.getByRole("button", { name: "Pause run" }).tap();
+  await page.getByRole("button", { name: "Resume run" }).tap();
+  await typeCurrentWordWithKeyboard(page);
+  await page.getByRole("button", { name: "End", exact: true }).tap();
+  await expect(page.getByText("14 words · 70 kana")).toBeVisible();
+  expect(board.starts).toHaveLength(0);
+  expect(board.finishes).toHaveLength(0);
+});

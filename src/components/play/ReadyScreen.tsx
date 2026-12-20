@@ -32,6 +32,7 @@ interface ReadyScreenProps {
   wordsError: string | null;
   onRetryWords: () => void;
   onStart: () => void;
+  onPractice: () => void;
   rival: Rival | null;
   records: CpmRecord[];
   stats: Stats;
@@ -238,6 +239,7 @@ export function ReadyScreen({
   wordsError,
   onRetryWords,
   onStart,
+  onPractice,
   rival,
   records,
   stats,
@@ -392,6 +394,15 @@ export function ReadyScreen({
                 <p className="mt-3 text-xs font-semibold text-ink/60">Enter a username to unlock the sprint.</p>
               ) : null}
             </div>
+
+            {!rival && (
+              <div className="mt-5 text-center">
+                <button type="button" className="btn btn-outline w-full" disabled={!wordsLoaded} onClick={onPractice}>
+                  Practice &amp; Learn
+                </button>
+                <p className="mt-2 text-sm text-muted">Unlimited words · No username or ranking</p>
+              </div>
+            )}
 
             {wordsError ? (
               <div className="mt-4 flex flex-col gap-2 rounded-2xl border-2 border-flame/30 bg-flame/10 p-4 text-sm text-ink sm:flex-row sm:items-center sm:justify-between">

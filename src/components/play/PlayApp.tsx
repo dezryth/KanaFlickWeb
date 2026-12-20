@@ -368,6 +368,22 @@ export function PlayApp({ rival }: PlayAppProps) {
       .catch(() => setWordsError(WORDS_ERROR));
   }, []);
 
+  const startPractice = useCallback(() => {
+    if (!words?.length) return;
+    const refill = () => buildDeck(words, "practice");
+    activeRunRef.current = null;
+    sound.unlock();
+    setEngine(new KanaSession({ mode: "practice", words: refill(), refill }));
+    setRunKey(value => value + 1);
+    setRunSync({ kind: "idle" });
+    setFinishedRun(null);
+    setSprintOutcome(null);
+    setScreen("playing");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    capture.current?.reset();
+    focusCaptureField("");
+  }, [focusCaptureField, sound, words]);
+
   const startRun = useCallback(() => {
     if (!words || words.length === 0) return;
 
@@ -461,6 +477,14 @@ export function PlayApp({ rival }: PlayAppProps) {
       const now = new Date();
       const run = activeRunRef.current?.engine === finishedEngine ? activeRunRef.current : null;
       activeRunRef.current = null;
+
+      if (result.mode === "practice") {
+        if (result.wordsCompleted) incrementStats({ totalPracticeWords: result.wordsCompleted, totalPracticeRuns: 1 });
+        setFinishedRun({ result, recordStatus: null, records: [], date: now.toISOString() });
+        setScreen("results");
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return;
+      }
 
       setScreen("submitting");
       setSprintOutcome(null);
@@ -648,7 +672,7 @@ export function PlayApp({ rival }: PlayAppProps) {
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo size="md" />
             <span className="hidden rounded-full border border-ink/15 bg-cream px-2.5 py-1 font-display text-[0.62rem] font-bold uppercase tracking-[0.16em] text-ink/60 sm:inline-flex">
-              {screen === "ready" ? "Lobby" : screen === "results" ? "Results" : "60-kana sprint"}
+              {screen === "ready" ? "Lobby" : screen === "results" ? "Results" : engine?.getSnapshot().mode === "practice" ? "Practice" : "60-kana sprint"}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -688,6 +712,7 @@ export function PlayApp({ rival }: PlayAppProps) {
             wordsError={wordsError}
             onRetryWords={retryWords}
             onStart={startRun}
+            onPractice={startPractice}
             rival={activeRival}
             records={records}
             stats={stats}
@@ -715,14 +740,26 @@ export function PlayApp({ rival }: PlayAppProps) {
             runSync={runSync}
             onPauseRun={forfeitRankForPause}
             onFinish={handleFinish}
-            onRestart={startRun}
+            onRestart={engine.getSnapshot().mode === "practice" ? startPractice : startRun}
+            onSkip={() => {
+              engine.skipPracticeWord();
+              capture.current?.reset();
+              focusCaptureField("");
+            }}
             onQuit={handleQuit}
             onRequestFocus={requestCaptureFocus}
           />
         ) : screen === "submitting" ? (
           <SubmittingPanel />
         ) : finishedRun ? (
-          sprintOutcome?.kind === "unranked" ? (
+          finishedRun.result.mode === "practice" ? (
+            <section className="panel mx-auto my-10 w-[90%] max-w-md self-start p-6 text-center">
+              <h1 className="font-display text-3xl font-bold">Practice complete</h1>
+              <p className="my-5 text-lg">{finishedRun.result.wordsCompleted} words · {finishedRun.result.completedChars} kana</p>
+              <button className="btn btn-primary w-full" onClick={startPractice}>Practice again</button>
+              <button className="btn btn-ghost mt-2 w-full" onClick={backToMenu}>Back to menu</button>
+            </section>
+          ) : sprintOutcome?.kind === "unranked" ? (
             <UnrankedResults
               result={finishedRun.result}
               outcome={{ reason: sprintOutcome.reason, message: sprintOutcome.message }}
