@@ -150,9 +150,15 @@ test("native IME composition replay clears the previous word and keeps capture f
   await expect(field).toBeFocused();
 
   const target = await readTarget(page);
-  await field.evaluate((element, word) => {
+  const previousField = await field.elementHandle();
+  await previousField.evaluate((element, word) => {
     const input = element as HTMLInputElement;
     input.focus();
+    // WebKit can synchronously commit marked text during the focus transfer.
+    input.addEventListener("blur", () => {
+      input.value = word;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, data: word }));
+    }, { once: true });
     input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
     input.value = word;
     input.dispatchEvent(
@@ -167,7 +173,8 @@ test("native IME composition replay clears the previous word and keeps capture f
 
   // The IME replays the previous preedit on compositionend and via one more
   // input event; it must not leak into the next prompt.
-  await field.evaluate((element, word) => {
+  await expect.poll(() => previousField.evaluate(el => el.isConnected)).toBe(false);
+  await previousField.evaluate((element, word) => {
     const input = element as HTMLInputElement;
     input.value = word;
     input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: word }));

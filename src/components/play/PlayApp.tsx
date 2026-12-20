@@ -153,8 +153,11 @@ export function PlayApp({ rival }: PlayAppProps) {
 
   const [sound] = useState(() => new SoundPlayer());
   const handledEngines = useRef<WeakSet<KanaSession> | null>(null);
-  /** Persistent capture field: native keyboard input always lands here. */
-  const inputRef = useRef<HTMLInputElement>(null);
+  // Keep the next field mounted so Safari can transfer focus without an
+  // intervening blur. Each field belongs to exactly one word.
+  const [fieldId, setFieldId] = useState(0);
+  const fields = useRef(new Map<number, HTMLInputElement>());
+  const activeField = useRef(0);
   const capture = useRef<CaptureInputController | null>(null);
   if (capture.current === null) capture.current = new CaptureInputController();
   const activeRunRef = useRef<ActiveRun | null>(null);
@@ -162,7 +165,7 @@ export function PlayApp({ rival }: PlayAppProps) {
 
   /** Focuses the capture field; pass a value to sync it before focusing. */
   const focusCaptureField = useCallback((syncValue?: string) => {
-    const field = inputRef.current;
+    const field = fields.current.get(activeField.current);
     if (!field) return;
     if (syncValue !== undefined) {
       capture.current?.reset();
@@ -178,7 +181,7 @@ export function PlayApp({ rival }: PlayAppProps) {
   }, []);
 
   const blurCaptureField = useCallback((clear = false) => {
-    const field = inputRef.current;
+    const field = fields.current.get(activeField.current);
     capture.current?.reset();
     if (!field) return;
     if (clear) field.value = "";
@@ -383,7 +386,7 @@ export function PlayApp({ rival }: PlayAppProps) {
     // Focus synchronously inside the click gesture so iOS/Android open the
     // device keyboard immediately.
     capture.current?.reset();
-    const field = inputRef.current;
+    const field = fields.current.get(activeField.current);
     if (field) field.value = "";
     focusCaptureField();
   }, [focusCaptureField, nickname, settings.sound, sound, words]);
@@ -534,14 +537,29 @@ export function PlayApp({ rival }: PlayAppProps) {
 
   const handleCaptureInput = (event: FormEvent<HTMLInputElement>) => {
     const field = event.currentTarget;
+    if (field !== fields.current.get(activeField.current)) {
+      field.value = "";
+      return;
+    }
     if (!engine || screen !== "playing" || !capture.current) {
       field.value = "";
       capture.current?.reset();
       return;
     }
-    const wasPlaying = engine.getSnapshot().phase === "playing";
+    const before = engine.getSnapshot();
     const signal = capture.current.handleInput(field, engine);
-    if (wasPlaying) {
+    const after = engine.getSnapshot();
+    if (after.phase === "playing" && after.wordsCompleted > before.wordsCompleted) {
+      // Change the event owner before focus(), which can synchronously commit
+      // marked text on the old input. Never send that commit to the new word.
+      const next = activeField.current + 1;
+      if (fields.current.has(next)) {
+        activeField.current = next;
+        focusCaptureField("");
+        setFieldId(next);
+      }
+    }
+    if (before.phase === "playing") {
       if (signal === "key") sound.key();
       else if (signal === "erase") sound.erase();
     }
@@ -649,28 +667,34 @@ export function PlayApp({ rival }: PlayAppProps) {
         ) : null}
       </main>
 
-      {/*
-        The device's Japanese keyboard / IME types into this persistent field.
-        Start and Resume focus it inside a user gesture
-        — which is what makes the native keyboard open reliably on iOS.
-      */}
-      <input
-        ref={inputRef}
-        className="ime-capture fixed bottom-0 left-1/2 h-px w-px -translate-x-1/2 opacity-0"
-        style={{ fontSize: 16 }}
-        aria-label="Kana input"
-        autoCapitalize="none"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        inputMode="text"
-        enterKeyHint="done"
-        tabIndex={-1}
-        maxLength={64}
-        onCompositionStart={() => capture.current?.handleCompositionStart()}
-        onCompositionEnd={(event) => capture.current?.handleCompositionEnd(event.currentTarget)}
-        onInput={handleCaptureInput}
-      />
+      {[fieldId, fieldId + 1].map((id) => (
+        <input
+          key={id}
+          ref={(node) => {
+            if (node) fields.current.set(id, node);
+            else fields.current.delete(id);
+          }}
+          className="ime-capture fixed bottom-0 left-1/2 h-px w-px -translate-x-1/2 opacity-0"
+          style={{ fontSize: 16 }}
+          aria-label={id === fieldId ? "Kana input" : undefined}
+          aria-hidden={id !== fieldId || undefined}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          inputMode="text"
+          enterKeyHint="done"
+          tabIndex={-1}
+          maxLength={64}
+          onCompositionStart={() => {
+            if (id === activeField.current) capture.current?.handleCompositionStart();
+          }}
+          onCompositionEnd={(event) => {
+            if (id === activeField.current) capture.current?.handleCompositionEnd(event.currentTarget);
+          }}
+          onInput={handleCaptureInput}
+        />
+      ))}
 
       <SettingsSheet open={settingsOpen} settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
     </div>
