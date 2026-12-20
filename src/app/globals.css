@@ -444,7 +444,7 @@ button:disabled {
     padding-bottom: 0.25rem !important;
   }
 
-  .game-definition,
+  .game-definition { margin-top: 6px; font-size: 0.825rem; line-height: 1.25; }
   .game-word-footer {
     display: none;
   }
@@ -521,4 +521,5 @@ input[type="range"].range-sun::-moz-range-thumb {
 .keyboard-open .game-word-content { padding-block: 6px; }
 .keyboard-open .game-word-content > .font-jp { font-size: 1.65rem; }
 .keyboard-open [data-kana-cell] { width: 2rem; height: 2rem; font-size: 1.25rem; border-radius: 10px; }
-.keyboard-open .game-definition, .keyboard-open .game-word-footer { display: none; }
+.keyboard-open .game-definition { margin-top: 6px; font-size: 0.825rem; line-height: 1.25; }
+.keyboard-open .game-word-footer { display: none; }

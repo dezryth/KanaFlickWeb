@@ -3,7 +3,7 @@
 import { buildVersion, usePwa } from "@/components/pwa/PwaProvider";
 import Link from "next/link";
 import { useEffect } from "react";
-import { ArrowUpRight, Keyboard, RotateCcw, Volume2, Vibrate, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, Keyboard, RotateCcw, Volume2, Vibrate, X } from "lucide-react";
 import type { Settings } from "@/lib/storage";
 
 interface SettingsSheetProps {
@@ -67,6 +67,13 @@ export function SettingsSheet({ inLobby, open, settings, onChange, onClose }: Se
         </div>
 
         <div className="mt-5 space-y-1.5">
+          <SwitchRow
+            icon={<BookOpen className="size-[18px]" aria-hidden />}
+            label="Word definitions"
+            description="Show the English meaning below each word."
+            checked={settings.showDefinitions}
+            onChange={(value) => set("showDefinitions", value)}
+          />
           <SwitchRow
             icon={<Volume2 className="size-[18px]" aria-hidden />}
             label="Sound effects"

@@ -345,8 +345,8 @@ export function GameScreen({
                   })}
                 </div>
 
-                {word.definition ? (
-                  <p className="game-definition mt-3 line-clamp-2 max-w-md text-[0.82rem] leading-relaxed text-cream/60 sm:mt-4 sm:text-[0.95rem]" title={word.definition}>
+                {settings.showDefinitions && word.definition ? (
+                  <p className="game-definition mt-3 line-clamp-2 max-w-md break-words text-[0.9rem] leading-snug text-cream/85 sm:mt-4 sm:text-[0.95rem]" title={word.definition}>
                     {word.definition}
                   </p>
                 ) : null}

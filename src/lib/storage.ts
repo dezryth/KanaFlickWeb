@@ -33,12 +33,14 @@ export interface Settings {
   skipKatakanaPractice: boolean;
   sound: boolean;
   haptics: boolean;
+  showDefinitions: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   skipKatakanaPractice: false,
   sound: true,
   haptics: true,
+  showDefinitions: true,
 };
 
 export const EMPTY_STATS: Stats = {
@@ -152,6 +154,7 @@ function validateSettings(value: unknown): Settings | null {
     skipKatakanaPractice: Boolean(v.skipKatakanaPractice),
     sound: v.sound !== false,
     haptics: v.haptics !== false,
+    showDefinitions: v.showDefinitions !== false,
   };
 }
 

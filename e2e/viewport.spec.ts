@@ -23,10 +23,30 @@ test("the target stays visible above a keyboard and after a typo", async ({ page
     return rect.top >= 50 && rect.bottom <= window.visualViewport!.height;
   }))).toBe(true);
   await checkPrompt();
+  const meaning = page.locator(".game-definition");
+  await expect(meaning).toBeVisible();
+  await expect.poll(() => meaning.evaluate(el =>
+    el.getBoundingClientRect().bottom <= window.visualViewport!.height)).toBe(true);
   await page.keyboard.press("Backspace");
   for (let i = 1; i <= 4; i++) {
     await page.keyboard.insertText((await cells.allTextContents()).join("").replaceAll("␣", " "));
     await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", String(i));
     await checkPrompt();
   }
+});
+
+test("word definitions can be hidden across visits", async ({ page }) => {
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open settings" }).tap();
+  const toggle = page.getByRole("switch", { name: /Word definitions/ });
+  await expect(toggle).toBeChecked();
+  await toggle.tap();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open settings" }).tap();
+  await expect(toggle).not.toBeChecked();
+  await page.getByRole("dialog").getByRole("button", { name: "Close settings" }).tap();
+  await page.getByPlaceholder("Your name").fill("Sora");
+  await page.getByRole("button", { name: /start 60-kana sprint/i }).tap();
+  await expect(page.locator("[data-kana-cell]").first()).toBeVisible();
+  await expect(page.locator(".game-definition")).toHaveCount(0);
 });
