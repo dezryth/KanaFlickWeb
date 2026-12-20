@@ -21,6 +21,11 @@ export function Header() {
 
   useEffect(() => {
     if (!open) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
@@ -28,6 +33,7 @@ export function Header() {
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
@@ -82,7 +88,12 @@ export function Header() {
       </div>
 
       {open ? (
-        <div id="mobile-menu" className="fixed inset-x-0 top-[68px] bottom-0 z-50 overflow-y-auto border-t-2 border-ink/10 bg-paper px-5 pb-10 pt-4 lg:hidden">
+        // Backdrop blur makes the header the containing block for fixed children.
+        // Anchor below it and size the scroll area to Safari’s visible viewport.
+        <div
+          id="mobile-menu"
+          className="absolute inset-x-0 top-full z-50 h-[calc(100dvh-68px)] overflow-y-auto overscroll-contain border-t-2 border-ink/10 bg-paper px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 lg:hidden"
+        >
           <nav aria-label="Mobile" className="mx-auto flex max-w-lg flex-col gap-1.5">
             {NAV_LINKS.map((link, index) => (
               <Link

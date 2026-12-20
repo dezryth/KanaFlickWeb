@@ -124,3 +124,23 @@ test("mobile 60-kana sprint: native keyboard only, synced results share", async 
   await startSprint(share, "Challenger");
   await expect(share.locator("input[aria-label='Kana input']")).toBeFocused();
 });
+
+test("mobile menu fills the visible area and scrolls in landscape", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open menu" }).tap();
+  const menu = page.locator("#mobile-menu");
+  const links = menu.getByRole("link");
+  await expect(links).toHaveCount(7);
+  for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => menu.evaluate(el => Math.abs(el.getBoundingClientRect().bottom - window.innerHeight))).toBeLessThan(2);
+    for (const link of await links.all()) {
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeInViewport({ ratio: 0.99 });
+    }
+  }
+  await links.last().tap();
+  await expect(page).toHaveURL(/\/install$/);
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+});
