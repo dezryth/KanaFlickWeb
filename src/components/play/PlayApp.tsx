@@ -63,6 +63,8 @@ function describeSyncError(error: unknown): string {
 
 function SyncNotice({ outcome }: { outcome: SprintOutcome }) {
   if (outcome.kind === "synced") {
+    const { standings } = outcome;
+    const local = standings?.country;
     return (
       <div className="site-container relative z-10 pt-3 sm:pt-4">
         <p
@@ -70,7 +72,22 @@ function SyncNotice({ outcome }: { outcome: SprintOutcome }) {
           className="flex items-start gap-2 rounded-2xl border-2 border-moss/35 bg-[#e8f1e8] px-4 py-2.5 text-sm font-semibold leading-snug text-ink"
         >
           <span className="mt-1.5 size-2 shrink-0 rounded-full bg-moss" aria-hidden />
-          <span>Score saved to the leaderboard.</span>
+          <span className="min-w-0 flex-1">
+            <span>Score saved to the leaderboard.</span>
+            {standings && (
+              <span className="mt-2 grid grid-cols-2 gap-3 border-t border-moss/20 pt-2">
+                {[{ label: "Global", ...standings.global }, local && {
+                  label: new Intl.DisplayNames(["en"], { type: "region" }).of(local.code) ?? local.code, ...local,
+                }].map((board, i) => board ? (
+                  <span key={board.label} className="flex flex-col">
+                    <span>{board.label}</span>
+                    <strong className="font-display text-2xl tabular-nums">#{board.rank.toLocaleString()}</strong>
+                    <span className="text-xs">Best {board.cpm.toFixed(1)} CPM</span>
+                  </span>
+                ) : <span key={i}>Country rank unavailable</span>)}
+              </span>
+            )}
+          </span>
         </p>
       </div>
     );
@@ -456,8 +473,8 @@ export function PlayApp({ rival }: PlayAppProps) {
         if (completedSprint && outcome.token) {
           const cpm = Math.round(result.cpm * 10) / 10;
           try {
-            await finishSprint(outcome.token, cpm);
-            syncOutcome = { kind: "synced" };
+            const standings = await finishSprint(outcome.token, cpm);
+            syncOutcome = { kind: "synced", standings };
           } catch (error) {
             syncOutcome = { kind: "error", message: describeSyncError(error) };
           }

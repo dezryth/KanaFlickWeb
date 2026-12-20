@@ -164,7 +164,7 @@ export async function mockLeaderboard(
         state.entries.push({ name: tagged, cpm });
       }
       state.entries.sort((a, b) => b.cpm - a.cpm);
-      await route.fulfill({ status: 204 });
+      await route.fulfill({ json: { standings: { global: { rank: 42, cpm }, country: { code: "JP", rank: 7, cpm } } } });
       return;
     }
 

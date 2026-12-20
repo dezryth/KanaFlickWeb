@@ -30,7 +30,7 @@ import { buildSocialTargets } from "@/lib/social";
 import { encourageUser, formatCpm, gradeForSpeed, nextGradeForSpeed } from "@/lib/ranks";
 import type { RunResult, SessionMode } from "@/lib/session";
 import { buildShareText, DEFAULT_NICKNAME, encodeShareCode, sanitizeNickname, type Rival } from "@/lib/share";
-import { recordStatusHeadline, type CpmRecord, type RecordStatus } from "@/lib/storage";
+import { type CpmRecord, type RecordStatus } from "@/lib/storage";
 
 export interface FinishedRun {
   result: RunResult;
@@ -270,11 +270,13 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
 
   const best = records[0] ?? null;
   const ribbon =
-    recordStatus === "new-top"
+    recordStatus === "first"
+      ? { label: "First sprint complete", icon: Check, tone: "bg-ink text-cream border-ink" }
+      : recordStatus === "new-top"
       ? { label: "New personal best", icon: Trophy, tone: "bg-ink text-cream border-ink" }
       : recordStatus === "made-board"
         ? { label: "Made your top three", icon: Sparkles, tone: "bg-gold text-ink border-ink" }
-        : { label: "Free sprint complete", icon: Check, tone: "bg-ink text-cream border-ink" };
+        : { label: "Sprint complete", icon: Check, tone: "bg-ink text-cream border-ink" };
   const RibbonIcon = ribbon.icon;
 
   let rivalVerdict: { tone: "win" | "lose" | "tie"; text: string } | null = null;
@@ -311,7 +313,7 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
                 {ribbon.label}
               </span>
               <span className="text-xs font-semibold text-muted">
-                {rankedDoneLabel(recordStatus, best)}
+                {rankedDoneLabel(recordStatus, best, result.cpm)}
               </span>
             </div>
 
@@ -487,15 +489,12 @@ function RankedResults({ run, rival, nickname, onPlayAgain, onBackToMenu, second
   );
 }
 
-function rankedDoneLabel(status: RecordStatus | null, best: CpmRecord | null): string {
-  switch (status) {
-    case "new-top":
-      return "You set a new mark to beat.";
-    case "made-board":
-      return `Personal best to chase: ${best ? formatCpm(best.cpm) : "—"} CPM.`;
-    case "keep-trying":
-      return best ? `Top score stays at ${formatCpm(best.cpm)} CPM — for now.` : "Run complete.";
-    default:
-      return recordStatusHeadline(status ?? "keep-trying");
-  }
+function rankedDoneLabel(status: RecordStatus | null, best: CpmRecord | null, cpm: number): string {
+  if (!best) return "Sprint complete.";
+  if (status === "first") return "Your first score sets the pace for your next sprint.";
+  if (status === "new-top") return "You beat your previous best.";
+  const gap = Number(formatCpm(best.cpm)) - Number(formatCpm(cpm));
+  return gap > 0
+    ? `${formatCpm(gap)} CPM below your best of ${formatCpm(best.cpm)} CPM on this device.`
+    : "You matched your best on this device.";
 }

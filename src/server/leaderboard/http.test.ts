@@ -125,8 +125,8 @@ describe("leaderboard HTTP handlers", () => {
       ),
       options,
     );
-    expect(finish.status).toBe(204);
-    expect(await finish.text()).toBe("");
+    expect(finish.status).toBe(200);
+    expect(await finish.json()).toMatchObject({ standings: { global: { rank: 1, cpm: 120 } } });
 
     const restartFinish = await handleFinishSprint(
       finishRequest(
@@ -135,7 +135,7 @@ describe("leaderboard HTTP handlers", () => {
       ),
       options,
     );
-    expect(restartFinish.status).toBe(204);
+    expect(restartFinish.status).toBe(200);
 
     const board = await handleGetLeaderboard(new Request(`${BASE_ORIGIN}/api/leaderboard?limit=10`), options);
     expect(board.status).toBe(200);
@@ -333,6 +333,6 @@ describe("leaderboard HTTP handlers", () => {
       }),
       options,
     );
-    expect(finish.status).toBe(204);
+    expect(finish.status).toBe(200);
   });
 });

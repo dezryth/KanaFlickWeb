@@ -195,7 +195,7 @@ export class LeaderboardService {
     cpm: unknown;
     country?: string;
     ip?: string;
-  }): Promise<void> {
+  }) {
     const ipKey = `finish:${input.ip?.trim() || "unknown"}`;
     if (!this.ipFinishLimiter.allow(ipKey)) {
       throw new LeaderboardError(429, "rate_limited", "Too many score submissions from this address.");
@@ -249,6 +249,8 @@ export class LeaderboardService {
     }
 
     await this.store.recordBest({ playerId: player.id, cpm: input.cpm, now, country: input.country });
+    // A failed rank lookup must not turn an already saved sprint into a sync error.
+    return this.store.standings(player.id, input.country).catch(() => undefined);
   }
 
   private async assignName(player: PlayerRecord, name: string, now: number): Promise<PlayerRecord> {

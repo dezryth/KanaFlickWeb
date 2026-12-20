@@ -222,7 +222,9 @@ test("60-kana sprint with native keyboard → synced result card → share metad
 
   // Synced result card, local record and no name editing on the results page.
   await expect(page.getByText("Score saved to the leaderboard.")).toBeVisible();
-  await expect(page.getByText(/New personal best|Made your top three|Ranked sprint complete/i).first()).toBeVisible();
+  await expect(page.getByText("First sprint complete")).toBeVisible();
+  await expect(page.getByText("#42", { exact: true })).toBeVisible();
+  await expect(page.getByText("#7", { exact: true })).toBeVisible();
   await expect(page.locator("article[aria-label*=\"Scott's KanaFlick result card\"]")).toBeVisible();
   await expect(page.locator("#card-name")).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kanaflick.records.v1") ?? "[]") as Array<{ cpm: number }>);

@@ -3,13 +3,18 @@
  *
  * Public contract:
  *   startSprint(name)        -> POST {base}/sprints         -> run token
- *   finishSprint(token, cpm) -> POST {base}/sprints/finish  -> void
+ *   finishSprint(token, cpm) -> POST {base}/sprints/finish  -> player standings
  *   getLeaderboard()         -> GET  {base}                 -> [{ name, cpm }]
  *
  * `base` defaults to the same-origin Next.js route `/api/leaderboard`. Every
  * request sends credentials so the server's persistent HttpOnly anonymous
  * cookie is attached; the cookie value itself is never readable by JS.
  */
+
+export interface Standings {
+  global: { rank: number; cpm: number };
+  country?: { code: string; rank: number; cpm: number };
+}
 
 export interface LeaderboardRow {
   /** Display name with the player's unique tag, e.g. "Yuki #7K3Q". */
@@ -19,7 +24,7 @@ export interface LeaderboardRow {
 
 export interface LeaderboardClient {
   startSprint(name: string): Promise<string>;
-  finishSprint(token: string, cpm: number): Promise<void>;
+  finishSprint(token: string, cpm: number): Promise<Standings | undefined>;
   getLeaderboard(country?: string, regions?: (codes: string[], local?: string) => void): Promise<LeaderboardRow[]>;
 }
 
@@ -77,9 +82,10 @@ export function createLeaderboardClient(options: LeaderboardClientOptions = {}):
       return data.token;
     },
 
-    async finishSprint(token: string, cpm: number): Promise<void> {
+    async finishSprint(token: string, cpm: number): Promise<Standings | undefined> {
       const response = await postJson(`${base}/sprints/finish`, { token, cpm });
       if (!response.ok) throw new Error(await failureMessage(response));
+      if (response.status !== 204) return (await response.json()).standings;
     },
 
     async getLeaderboard(country?: string, regions?: (codes: string[], local?: string) => void): Promise<LeaderboardRow[]> {
@@ -117,7 +123,7 @@ export function startSprint(name: string): Promise<string> {
 }
 
 /** Submits the sprint result; the server validates timing and keeps only the best. */
-export function finishSprint(token: string, cpm: number): Promise<void> {
+export function finishSprint(token: string, cpm: number): Promise<Standings | undefined> {
   return defaultClient.finishSprint(token, cpm);
 }
 

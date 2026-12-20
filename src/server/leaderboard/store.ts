@@ -115,6 +115,7 @@ export interface LeaderboardStore {
   consumeSprint(params: { tokenHash: string; playerId: string; now: number }): Promise<SprintRecord | null>;
   /** Atomically updates best only when `cpm` beats the stored best. */
   recordBest(params: { country?: string; playerId: string; cpm: number; now: number }): Promise<PlayerRecord | null>;
+  standings(playerId: string, country?: string): Promise<import("@/lib/leaderboard-client").Standings>;
   countries(): Promise<string[]>;
   getLeaderboard(limit: number, country?: string): Promise<Array<{ name: string; tag: string; cpm: number }>>;
   close(): Promise<void>;
@@ -272,6 +273,29 @@ function createSqlStore(kind: "neon" | "sqlite", execute: QueryExecutor, close: 
       if (updated[0]) return mapPlayer(updated[0]);
       const rows = await query(`SELECT ${PLAYER_COLUMNS} FROM leaderboard_players WHERE id = $1`, [playerId]);
       return rows[0] ? mapPlayer(rows[0]) : null;
+    },
+
+    async standings(playerId, country) {
+      // Rank before filtering by identity, using the same tie breaks as the public boards.
+      const rows = await query(
+        `SELECT * FROM (
+           SELECT id, best_cpm, NULL AS code,
+             ROW_NUMBER() OVER (ORDER BY best_cpm DESC, best_at ASC, id ASC) AS position_no
+           FROM leaderboard_players WHERE best_cpm IS NOT NULL AND name IS NOT NULL AND tag IS NOT NULL
+           UNION ALL
+           SELECT player_id, best_cpm, country,
+             ROW_NUMBER() OVER (ORDER BY best_cpm DESC, best_at ASC, player_id ASC)
+           FROM leaderboard_country_scores WHERE country = $2
+         ) AS ranked WHERE id = $1`,
+        [playerId, country ?? null],
+      );
+      const global = rows.find(row => row.code === null);
+      if (!global) throw new Error("Missing global standing");
+      const local = rows.find(row => row.code === country);
+      return {
+        global: { rank: Number(global.position_no), cpm: Number(global.best_cpm) },
+        country: local && country ? { code: country, rank: Number(local.position_no), cpm: Number(local.best_cpm) } : undefined,
+      };
     },
 
     async countries() {

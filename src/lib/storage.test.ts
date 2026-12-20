@@ -4,11 +4,11 @@ import { rankNewRecord, recordStatusHeadline, type CpmRecord } from "./storage";
 const record = (cpm: number, date = "2026-12-20T00:00:00.000Z"): CpmRecord => ({ cpm, date });
 
 describe("rankNewRecord (CpmRecordService port)", () => {
-  it("reports a new top record on the first run", () => {
+  it("sets a baseline on the first run", () => {
     const result = rankNewRecord([], 150, "2026-12-20T00:00:00.000Z");
-    expect(result.status).toBe("new-top");
+    expect(result.status).toBe("first");
     expect(result.records).toEqual([record(150)]);
-    expect(recordStatusHeadline(result.status)).toBe("New personal best!");
+    expect(recordStatusHeadline(result.status)).toBe("First sprint complete");
   });
 
   it("reports a new top record when beating the current best", () => {
@@ -18,12 +18,14 @@ describe("rankNewRecord (CpmRecordService port)", () => {
     expect(result.records.map((r) => r.cpm)).toEqual([130, 120, 110]);
   });
 
-  it("reports making the board when placing in the top three", () => {
+  it("only celebrates top three when displacing a previous entry", () => {
     const first = rankNewRecord([], 100, "2026-12-20T00:00:00.000Z");
     const second = rankNewRecord(first.records, 110, "2026-12-20T00:00:00.000Z");
     expect(second.status).toBe("new-top");
     const third = rankNewRecord(second.records, 105, "2026-12-20T00:00:00.000Z");
-    expect(third.status).toBe("made-board");
+    expect(third.status).toBe("keep-trying");
+    expect(rankNewRecord(third.records, 108, "today").status).toBe("made-board");
+    expect(rankNewRecord(first.records, 90, "today").status).toBe("keep-trying");
     expect(third.records.map((r) => r.cpm)).toEqual([110, 105, 100]);
   });
 
@@ -37,7 +39,7 @@ describe("rankNewRecord (CpmRecordService port)", () => {
   it("ties do not count as a new top record but can still make the board", () => {
     const existing = [record(100), record(90)];
     const result = rankNewRecord(existing, 100, "2026-12-20T00:00:00.000Z");
-    expect(result.status).toBe("made-board");
+    expect(result.status).toBe("keep-trying");
     expect(result.records.map((r) => r.cpm)).toEqual([100, 100, 90]);
 
     // A tie can push a lower score off the board…

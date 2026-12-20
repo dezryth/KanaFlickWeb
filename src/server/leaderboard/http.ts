@@ -257,15 +257,14 @@ export async function handleFinishSprint(
     }
     const body = assertJsonObject(await readJsonBody(request, 1_024));
     const service = await resolveService(options);
-    await service.finishSprint({
+    const standings = await service.finishSprint({
       cookieToken: getCookie(request, PLAYER_COOKIE_NAME),
       token: body.token,
       cpm: body.cpm,
       country: requestCountry(request),
       ip: getClientIp(request),
     });
-    return new Response(null, {
-      status: 204,
+    return Response.json({ standings }, {
       headers: {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

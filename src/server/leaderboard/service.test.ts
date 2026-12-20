@@ -376,3 +376,26 @@ it("keeps a separate best per country and leaves unknown locations global only",
   expect(await service.getLeaderboard(10, "CA")).toEqual([]);
   await store.close();
 });
+
+it("returns best-score positions beyond the top ten and breaks ties by earliest finish", async () => {
+  const { service, advance, store } = await makeService();
+  try {
+    for (let i = 0; i < 11; i++) {
+      const run = await service.startSprint({ name: "Sora", cookieToken: null });
+      advance(30000);
+      await service.finishSprint({ cookieToken: run.cookieToken!, token: run.token, country: i ? "US" : "JP", cpm: 120 });
+    }
+    let cookieToken: string | null = null;
+    for (const cpm of [120, 100]) {
+      const run = await service.startSprint({ name: "Sora", cookieToken });
+      cookieToken = run.cookieToken ?? cookieToken;
+      advance(3600000 / cpm);
+      expect(await service.finishSprint({ cookieToken, token: run.token, country: "JP", cpm })).toEqual({
+        global: { rank: 12, cpm: 120 },
+        country: { code: "JP", rank: 2, cpm: 120 },
+      });
+    }
+  } finally {
+    await store.close();
+  }
+});

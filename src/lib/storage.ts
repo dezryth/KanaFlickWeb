@@ -18,7 +18,7 @@ export interface CpmRecord {
   date: string;
 }
 
-export type RecordStatus = "new-top" | "made-board" | "keep-trying";
+export type RecordStatus = "first" | "new-top" | "made-board" | "keep-trying";
 
 export interface Stats {
   totalPracticeWords: number;
@@ -61,9 +61,11 @@ export function rankNewRecord(
   const highest = current.reduce<CpmRecord | null>((best, record) => (!best || record.cpm > best.cpm ? record : best), null);
 
   let status: RecordStatus = "keep-trying";
-  if (!highest || highest.cpm < cpm) {
+  if (!highest) {
+    status = "first";
+  } else if (Number(highest.cpm.toFixed(1)) < Number(cpm.toFixed(1))) {
     status = "new-top";
-  } else if (current.length < 3 || current.some((record) => record.cpm < cpm)) {
+  } else if (current.length >= 3 && current.some((record) => Number(record.cpm.toFixed(1)) < Number(cpm.toFixed(1)))) {
     status = "made-board";
   }
 
@@ -73,6 +75,8 @@ export function rankNewRecord(
 
 export function recordStatusHeadline(status: RecordStatus): string {
   switch (status) {
+    case "first":
+      return "First sprint complete";
     case "new-top":
       return "New personal best!";
     case "made-board":
