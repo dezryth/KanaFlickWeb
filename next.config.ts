@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import os from "node:os";
 import type { NextConfig } from "next";
 
@@ -29,7 +30,19 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
+function buildVersion() {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA;
+  if (sha) return [sha, process.env.VERCEL_DEPLOYMENT_ID].filter(Boolean).join(".");
+  if (process.env.VERCEL_DEPLOYMENT_ID) return process.env.VERCEL_DEPLOYMENT_ID;
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "local";
+  }
+}
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD_VERSION: buildVersion() },
   reactStrictMode: true,
   poweredByHeader: false,
   // Lets LAN / preview origins load dev JS so the app hydrates outside localhost.

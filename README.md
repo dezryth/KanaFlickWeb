@@ -25,6 +25,12 @@ The fastest eligible score for each player appears on the leaderboard. Players w
 
 [Install KanaFlick](https://kanaflick.com/install) on your home screen for quick access. Open the game online first to cache it. Offline and paused runs are unranked.
 
+## Getting updates
+
+Installed copies check for a new build on launch, when returning to the foreground or reconnecting, and every 15 minutes while visible. The lobby refreshes after five seconds of inactivity. Playing, pausing, viewing results, editing your name and opening Settings all defer automatic refresh.
+
+To check manually, open **Play → Settings → Check for updates**. Choose **Refresh now** in the lobby when an update is ready. You can keep your player cookie and scores by updating in place.
+
 ## Run locally
 
 Use Node.js 24 and npm. No cloud account is needed for development.

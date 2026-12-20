@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { RefreshCw, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -11,7 +12,12 @@ interface BeforeInstallPromptEvent extends Event {
 export type DevicePlatform = "ios" | "android" | "desktop" | "other";
 export type InstallOutcome = "accepted" | "dismissed" | "unavailable";
 
+export const buildVersion = process.env.NEXT_PUBLIC_BUILD_VERSION ?? "local";
+type CheckStatus = "idle" | "checking" | "current" | "failed";
+
 interface PwaContextValue {
+  checkStatus: CheckStatus;
+  checkUpdates: () => Promise<void>;
   /** False until the client has detected platform / install state. */
   ready: boolean;
   isStandalone: boolean;
@@ -46,11 +52,52 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [isStandalone, setIsStandalone] = useState(false);
   const [platform, setPlatform] = useState<DevicePlatform>("other");
   const [canInstall, setCanInstall] = useState(false);
-  const [updateReady, setUpdateReady] = useState(false);
+  const pathname = usePathname();
+  const [available, setAvailable] = useState("");
+  const [dismissed, setDismissed] = useState("");
+  const [checkStatus, setCheckStatus] = useState<CheckStatus>("idle");
+  const checking = useRef(false);
+  const updateReady = Boolean(available);
 
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
   const waitingWorker = useRef<ServiceWorker | null>(null);
-  const reloadOnControllerChange = useRef(false);
+  const checkUpdates = useCallback(async () => {
+    if (checking.current) return;
+    checking.current = true;
+    setCheckStatus("checking");
+    try {
+      const response = await fetch("/api/version", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error();
+      const { version } = await response.json();
+      if (!version || typeof version !== "string") throw new Error();
+      setAvailable(version !== buildVersion ? version : waitingWorker.current ? "worker" : "");
+      setCheckStatus("current");
+    } catch {
+      setCheckStatus("failed");
+    } finally {
+      checking.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const checkVisible = () => {
+      if (!document.hidden) void checkUpdates();
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) checkVisible();
+    };
+    checkVisible();
+    document.addEventListener("visibilitychange", checkVisible);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("online", checkVisible);
+    const timer = window.setInterval(checkVisible, 15 * 60 * 1000);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkVisible);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("online", checkVisible);
+    };
+  }, [checkUpdates]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,33 +141,29 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     if (process.env.NODE_ENV !== "production") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
-    let disposed = false;
-
-    const onControllerChange = () => {
-      if (reloadOnControllerChange.current) window.location.reload();
-    };
-    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    const listeners = new AbortController();
 
     const register = async () => {
       try {
         const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-        if (disposed) return;
+        if (listeners.signal.aborted) return;
 
         const trackInstalling = (worker: ServiceWorker | null) => {
           if (!worker) return;
           worker.addEventListener("statechange", () => {
             if (worker.state === "installed" && navigator.serviceWorker.controller) {
               waitingWorker.current = registration.waiting ?? worker;
-              setUpdateReady(true);
+              setAvailable(current => current || "worker");
             }
-          });
+          }, { signal: listeners.signal });
         };
 
         if (registration.waiting && navigator.serviceWorker.controller) {
           waitingWorker.current = registration.waiting;
-          setUpdateReady(true);
+          setAvailable(current => current || "worker");
         }
-        registration.addEventListener("updatefound", () => trackInstalling(registration.installing));
+        trackInstalling(registration.installing);
+        registration.addEventListener("updatefound", () => trackInstalling(registration.installing), { signal: listeners.signal });
       } catch {
         // Registration can fail in private windows or unsupported browsers;
         // the site remains fully functional without offline support.
@@ -128,10 +171,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     };
 
     void register();
-    return () => {
-      disposed = true;
-      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-    };
+    return () => listeners.abort();
   }, []);
 
   const install = useCallback(async (): Promise<InstallOutcome> => {
@@ -150,28 +190,37 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applyUpdate = useCallback(() => {
-    const worker = waitingWorker.current;
-    if (!worker) {
+    if (!navigator.onLine || document.hidden) return;
+    const reload = () => {
+      // A sprint may have started while the new worker was activating.
+      const play = document.querySelector("[data-play-screen]");
+      if (play && play.getAttribute("data-play-screen") !== "ready") return;
+      if (!navigator.onLine || document.hidden) return;
       window.location.reload();
-      return;
-    }
-    reloadOnControllerChange.current = true;
+    };
+    const worker = waitingWorker.current;
+    if (!worker || worker.state !== "installed") return reload();
+    const finish = () => {
+      clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener("controllerchange", finish);
+      reload();
+    };
+    const timer = window.setTimeout(finish, 1800);
+    navigator.serviceWorker.addEventListener("controllerchange", finish);
     worker.postMessage({ type: "SKIP_WAITING" });
-    // Safety net in case the browser does not fire controllerchange.
-    window.setTimeout(() => window.location.reload(), 1800);
   }, []);
 
-  const dismissUpdate = useCallback(() => setUpdateReady(false), []);
+  const dismissUpdate = useCallback(() => setDismissed(available), [available]);
 
   const value = useMemo<PwaContextValue>(
-    () => ({ ready, isStandalone, platform, canInstall, install, updateReady, applyUpdate, dismissUpdate }),
-    [ready, isStandalone, platform, canInstall, install, updateReady, applyUpdate, dismissUpdate],
+    () => ({ ready, isStandalone, platform, canInstall, install, checkStatus, checkUpdates, updateReady, applyUpdate, dismissUpdate }),
+    [ready, isStandalone, platform, canInstall, install, checkStatus, checkUpdates, updateReady, applyUpdate, dismissUpdate],
   );
 
   return (
     <PwaContext.Provider value={value}>
       {children}
-      {updateReady ? (
+      {updateReady && pathname !== "/play" && dismissed !== available ? (
         <div
           role="status"
           aria-live="polite"

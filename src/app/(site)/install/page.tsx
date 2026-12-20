@@ -41,7 +41,7 @@ const PERKS = [
   {
     icon: Zap,
     title: "Instant launch, tiny footprint",
-    copy: "No app store, no account, no 200 MB download. It installs in seconds and updates itself quietly.",
+    copy: "No app store, no account, no 200 MB download. Updates load automatically when the lobby is idle. You can also check in Settings.",
   },
   {
     icon: LockKeyhole,
@@ -104,7 +104,7 @@ export default function InstallPage() {
             </h1>
             <p className="mt-5 max-w-xl text-[1.06rem] leading-relaxed text-ink/75">
               KanaFlick is a progressive web app, which means it installs straight from your browser — no app store, no
-              account, no update prompts. Pick your device below and you&apos;ll be flicking from the home screen in
+              account, free updates. Pick your device below and you&apos;ll be flicking from the home screen in
               under a minute.
             </p>
             <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:items-center">

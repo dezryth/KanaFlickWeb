@@ -1,18 +1,21 @@
 "use client";
 
+import { buildVersion, usePwa } from "@/components/pwa/PwaProvider";
 import Link from "next/link";
 import { useEffect } from "react";
 import { ArrowUpRight, Keyboard, RotateCcw, Volume2, Vibrate, X } from "lucide-react";
 import type { Settings } from "@/lib/storage";
 
 interface SettingsSheetProps {
+  inLobby: boolean;
   open: boolean;
   settings: Settings;
   onChange: (next: Settings) => void;
   onClose: () => void;
 }
 
-export function SettingsSheet({ open, settings, onChange, onClose }: SettingsSheetProps) {
+export function SettingsSheet({ inLobby, open, settings, onChange, onClose }: SettingsSheetProps) {
+  const { checkUpdates, checkStatus, updateReady, applyUpdate } = usePwa();
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -96,6 +99,25 @@ export function SettingsSheet({ open, settings, onChange, onClose }: SettingsShe
             How ranks work
             <ArrowUpRight className="size-3.5 text-ink/40" aria-hidden />
           </Link>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-ink/15 bg-paper p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-muted">Version {buildVersion.slice(0, 8)}</span>
+            <button
+              type="button"
+              disabled={checkStatus === "checking"}
+              className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-cream disabled:opacity-60"
+              onClick={() => updateReady && inLobby && checkStatus !== "failed" ? applyUpdate() : void checkUpdates()}
+            >
+              {checkStatus === "checking" ? "Checking…" : updateReady && inLobby && checkStatus !== "failed" ? "Refresh now" : "Check for updates"}
+            </button>
+          </div>
+          <p role="status" className="mt-1 text-xs text-muted">
+            {checkStatus === "failed" ? "Couldn’t check for updates. Check your connection and try again."
+              : updateReady ? inLobby ? "Update ready. Close Settings to update automatically when idle." : "Update ready. Return to the lobby after your sprint to update."
+              : checkStatus === "current" ? "You’re up to date." : null}
+          </p>
         </div>
 
         <p className="mt-4 text-center text-xs text-muted">Settings and your username are saved on this device.</p>

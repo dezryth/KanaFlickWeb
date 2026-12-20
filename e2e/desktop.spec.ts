@@ -430,3 +430,54 @@ test("PWA: manifest, service worker, cached core pages and an offline unranked s
   await expect(page.getByText(/You're offline, so this run couldn't be ranked/i).first()).toBeVisible();
   await context.setOffline(false);
 });
+
+test.describe("deployment updates", () => {
+  // Intercept version responses independently of the offline worker.
+  test.use({ serviceWorkers: "block" });
+
+  test("Settings shows the current build, failed checks and manual refresh", async ({ page }) => {
+    await page.goto("/play");
+    await page.getByRole("button", { name: "Open settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const version = await page.request.get("/api/version");
+    expect(version.headers()["cache-control"]).toContain("no-store");
+    const build = (await version.json()).version;
+    expect(build).toBeTruthy();
+    await expect(dialog.getByText("Version " + build.slice(0, 8))).toBeVisible();
+    await expect(dialog.getByText("You’re up to date.")).toBeVisible();
+    await page.route("**/api/version", route => route.abort(), { times: 1 });
+    await dialog.getByRole("button", { name: "Check for updates" }).click();
+    await expect(dialog.getByText(/Couldn’t check/)).toBeVisible();
+    await page.route("**/api/version", route => route.fulfill({ json: { version: "new-build" } }), { times: 1 });
+    await dialog.getByRole("button", { name: "Check for updates" }).click();
+    const reload = page.waitForEvent("load");
+    await dialog.getByText("Refresh now").click();
+    await reload;
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("foreground update waits through gameplay and results, then refreshes the idle lobby", async ({ page, context }) => {
+    await mockLeaderboard(context);
+    await page.goto("/play", { waitUntil: "networkidle" });
+    await startSprint(page, "Kaori");
+    await page.route("**/api/version", route => route.fulfill({ json: { version: "new-build" } }), { times: 1 });
+    const response = page.waitForResponse("**/api/version");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await response;
+    await page.waitForTimeout(5300);
+    await expect(page.locator("[data-play-screen=playing]")).toBeVisible();
+    await expect(page.getByText("A fresh version is ready.")).toHaveCount(0);
+    await completeRunWithKeyboard(page);
+    await page.waitForTimeout(5300);
+    await expect(page.locator("[data-play-screen=results]")).toBeVisible();
+    await page.getByRole("button", { name: /Back to menu/i }).click();
+    const name = page.getByPlaceholder("Your name");
+    await name.focus();
+    await page.waitForTimeout(5300);
+    await expect(name).toBeFocused();
+    const reload = page.waitForEvent("load", { timeout: 12000 });
+    await name.blur();
+    await reload;
+    await expect(name).toHaveValue("Kaori");
+  });
+});

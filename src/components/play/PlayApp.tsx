@@ -7,6 +7,7 @@ import { CaptureInputController } from "@/components/play/captureInput";
 import { GameScreen } from "@/components/play/GameScreen";
 import { ReadyScreen } from "@/components/play/ReadyScreen";
 import { ResultsScreen, type FinishedRun } from "@/components/play/ResultsScreen";
+import { buildVersion, usePwa } from "@/components/pwa/PwaProvider";
 import { SettingsSheet } from "@/components/play/SettingsSheet";
 import { UnrankedResults } from "@/components/play/UnrankedResults";
 import type { LeaderboardRow, LeaderboardStatus, RunSyncState, SprintOutcome, UnrankedInfo } from "@/components/play/types";
@@ -136,6 +137,34 @@ export function PlayApp({ rival }: PlayAppProps) {
 
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { updateReady, applyUpdate, checkStatus } = usePwa();
+
+  useEffect(() => {
+    if (!updateReady || screen !== "ready" || settingsOpen || checkStatus === "failed") return;
+    let timer: number;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (document.hidden || !navigator.onLine || document.activeElement?.matches("input,textarea")) return;
+        // Avoid reload loops if a proxy or offline cache returns the old shell.
+        try {
+          const key = "kanaflick.lastAutoUpdate";
+          if (sessionStorage.getItem(key) === buildVersion) return;
+          sessionStorage.setItem(key, buildVersion);
+        } catch {
+          return; // Manual refresh is still available in Settings.
+        }
+        applyUpdate();
+      }, 5000);
+    };
+    const events = ["pointerdown", "keydown", "input", "focusout", "scroll", "visibilitychange", "online"];
+    events.forEach(event => window.addEventListener(event, schedule, true));
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      events.forEach(event => window.removeEventListener(event, schedule, true));
+    };
+  }, [updateReady, screen, settingsOpen, applyUpdate, checkStatus]);
 
   const [records, setRecords] = useState<CpmRecord[]>([]);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
@@ -566,7 +595,7 @@ export function PlayApp({ rival }: PlayAppProps) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper">
+    <div data-play-screen={screen} className="flex min-h-dvh flex-col bg-paper">
       <header className="sticky top-0 z-50 border-b-2 border-ink/10 bg-paper/88 backdrop-blur-xl">
         <div className="site-container flex h-16 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -696,7 +725,7 @@ export function PlayApp({ rival }: PlayAppProps) {
         />
       ))}
 
-      <SettingsSheet open={settingsOpen} settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet inLobby={screen === "ready"} open={settingsOpen} settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
