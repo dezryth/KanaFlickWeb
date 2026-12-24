@@ -112,7 +112,7 @@ const STEPS: Record<InstallPlatform, { steps: Step[]; tip: ReactNode }> = {
     steps: [
       {
         title: "Open KanaFlick in Chrome or Edge",
-        copy: <>Works on Windows, macOS, Linux and ChromeOS, and syncs nicely with the mobile game.</>,
+        copy: <>Practice on Windows, macOS, Linux or ChromeOS. Scan the lobby QR code to compete on your phone.</>,
         icon: <Smartphone className="size-5" aria-hidden />,
       },
       {

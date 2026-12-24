@@ -4,6 +4,7 @@ test("the target stays visible above a keyboard and after a typo", async ({ page
   await page.goto("/play");
   const username = page.getByPlaceholder("Your name");
   await username.fill("Sora");
+  await page.getByRole("checkbox", { name: /10-key flick/ }).check();
   await page.getByRole("button", { name: /start 60-kana sprint/i }).first().tap();
   const cells = page.locator("[data-kana-cell]");
   await expect(cells.first()).toBeVisible();
@@ -46,6 +47,7 @@ test("word definitions can be hidden across visits", async ({ page }) => {
   await expect(toggle).not.toBeChecked();
   await page.getByRole("dialog").getByRole("button", { name: "Close settings" }).tap();
   await page.getByPlaceholder("Your name").fill("Sora");
+  await page.getByRole("checkbox", { name: /10-key flick/ }).check();
   await page.getByRole("button", { name: /start 60-kana sprint/i }).tap();
   await expect(page.locator("[data-kana-cell]").first()).toBeVisible();
   await expect(page.locator(".game-definition")).toHaveCount(0);

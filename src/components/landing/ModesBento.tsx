@@ -14,7 +14,7 @@ const MINI_FEATURES = [
     icon: Keyboard,
     tint: "bg-paper-deep",
     title: "Made for your real keyboard",
-    copy: "Tap Start and your phone's Japanese flick keyboard opens. Already use one? It just works — and on desktop, any Japanese IME does too.",
+    copy: "Tap Start and your phone's Japanese flick keyboard opens. Already use one? It just works — and desktop users can try Practice & Learn.",
     href: "/#flick-pad",
     linkLabel: "Flick keyboard guide",
   },

@@ -72,7 +72,7 @@ const KEYBOARDS = [
     ],
   },
   {
-    platform: "Desktop · Windows & macOS",
+    platform: "Desktop · Practice only",
     accent: "bg-gold",
     steps: [
       "Windows: Settings → Time & language → Language & region → Add a language → 日本語.",
@@ -160,8 +160,7 @@ export default function InstallPage() {
               <span className="font-serif text-[1.08em] font-normal italic text-flame">to your device.</span>
             </h2>
             <p className="mt-4 text-[1.02rem] leading-relaxed text-muted">
-              KanaFlick is built around your phone&apos;s own 10-key flick keyboard (or any Japanese IME on desktop),
-              so typing feels exactly like texting in Japanese.
+              Use a Japanese 10-key flick keyboard on mobile for ranked sprints and ghost races. Desktop IMEs work in Practice &amp; Learn.
             </p>
           </div>
 

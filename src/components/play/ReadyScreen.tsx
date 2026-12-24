@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { canCompete, FAIR_PLAY_KEY } from "@/lib/fair-play";
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -18,6 +22,21 @@ import type { LeaderboardRow, LeaderboardStatus } from "@/components/play/types"
 import { formatCpm, gradeForSpeed, nextGradeForSpeed } from "@/lib/ranks";
 import type { Rival } from "@/lib/share";
 import type { CpmRecord, Stats } from "@/lib/storage";
+
+const subscribe = () => () => {};
+function agreed() {
+  try { return localStorage.getItem(FAIR_PLAY_KEY) === "yes"; } catch { return false; }
+}
+function device() {
+  if (canCompete()) return "mobile";
+  const url = new URL("/play", location.origin);
+  const params = new URLSearchParams(location.search);
+  for (const key of ["ghost", "vs", "name"]) {
+    const value = params.get(key);
+    if (value && value.length < 160) url.searchParams.set(key, value);
+  }
+  return url.href;
+}
 
 interface Region {
   country: string;
@@ -84,6 +103,10 @@ function LeaderboardCard({
         ))}
       </select>
       <p className="mt-2 text-xs leading-relaxed text-muted">Best speed in kana per minute. Country boards show the fastest runs made in each country.</p>
+      <p className="mt-3 rounded-xl bg-paper p-3 text-xs leading-relaxed text-ink">
+        <strong>Fair play</strong> · Ranked sprints and ghost races use mobile Japanese 10-key flick input only.
+        No romaji, physical keyboards, pasting or automation. Keyboard choice is on the honor system.
+      </p>
       {status === "loading" ? (
         <div
           role="status"
@@ -254,7 +277,10 @@ export function ReadyScreen({
   region,
 }: ReadyScreenProps) {
   const hasUsername = username.trim().length > 0;
-  const startDisabled = !wordsLoaded || Boolean(wordsError) || !hasUsername;
+  const platform = useSyncExternalStore(subscribe, device, () => "");
+  const remembered = useSyncExternalStore(subscribe, agreed, () => false);
+  const [confirmed, setConfirmed] = useState(false);
+  const startDisabled = (!remembered && !confirmed) || !wordsLoaded || Boolean(wordsError) || !hasUsername;
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -307,11 +333,11 @@ export function ReadyScreen({
             </h1>
 
             <p className="mt-5 max-w-xl text-[1.03rem] leading-relaxed text-ink/75">
-              {rival?.ghost ? <>Your first key starts both clocks. Follow the purple trail to see each kana your rival reached. Ghost races are unranked. <Link href="/play" className="link-underline font-bold">Play a ranked sprint</Link></> : <>Type the kana for each word. The clock starts on your first key, and pausing makes the sprint unranked.
+              {platform && platform !== "mobile" ? "Compete with a Japanese 10-key flick keyboard on mobile. You can practice and browse the leaderboard here." : rival?.ghost ? <>Your first key starts both clocks. Follow the purple trail to see each kana your rival reached. Ghost races are unranked. <Link href="/play" className="link-underline font-bold">Play a ranked sprint</Link></> : <>Type the kana for each word. The clock starts on your first key, and pausing makes the sprint unranked.
               Finish the word that takes you to 60 kana or more to lock in your score on the leaderboard.</>}
             </p>
 
-            {!online ? (
+            {!online && platform === "mobile" ? (
               <div
                 role="status"
                 className="mt-5 flex items-start gap-2.5 rounded-2xl border-2 border-ink/20 bg-cream px-4 py-3 text-sm font-semibold leading-snug text-ink"
@@ -321,7 +347,7 @@ export function ReadyScreen({
               </div>
             ) : null}
 
-            <div className="mt-6 rounded-[24px] border-2 border-ink bg-cream p-4 shadow-[5px_5px_0_0_#17203a] sm:p-5">
+            {platform === "mobile" ? <div className="mt-6 rounded-[24px] border-2 border-ink bg-cream p-4 shadow-[5px_5px_0_0_#17203a] sm:p-5">
               <label htmlFor="player-name" className="font-display text-[0.65rem] font-bold uppercase tracking-[0.18em] text-ink/55">
                 Username
               </label>
@@ -367,10 +393,21 @@ export function ReadyScreen({
                 </p>
               ) : null}
 
+              {!remembered && (
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-paper p-3 text-sm font-semibold">
+                  <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}
+                    className="mt-0.5 size-5 shrink-0 accent-flame" />
+                  I’ll use Japanese 10-key flick input only. No romaji, physical keyboard, paste or automation.
+                </label>
+              )}
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <button
                   type="button"
-                  onClick={onStart}
+                  onClick={() => {
+                    if (!canCompete() || (!remembered && !confirmed)) return;
+                    try { localStorage.setItem(FAIR_PLAY_KEY, "yes"); } catch { /* Ask next time. */ }
+                    onStart();
+                  }}
                   disabled={startDisabled}
                   className="btn btn-primary btn-lg w-full min-w-0 max-w-full whitespace-normal max-sm:px-3 max-sm:text-base sm:w-auto"
                 >
@@ -393,7 +430,17 @@ export function ReadyScreen({
               {wordsLoaded && !wordsError && !hasUsername ? (
                 <p className="mt-3 text-xs font-semibold text-ink/60">Enter a username to unlock the sprint.</p>
               ) : null}
-            </div>
+            </div> : platform ? (
+              <section className="mt-6 flex flex-wrap items-center gap-5 rounded-[24px] border-2 border-ink bg-cream p-5 shadow-[5px_5px_0_0_#17203a]">
+                <QRCodeSVG value={platform} size={144} marginSize={4} bgColor="#ffffff" fgColor="#17203a" role="img" aria-label="Scan to play on your phone" />
+                <div className="min-w-40 flex-1">
+                  <h2 className="font-display text-2xl font-extrabold">Play on your phone</h2>
+                  <p className="mt-2 text-sm leading-relaxed">Scan to open {rival ? "this challenge" : "the sprint"} with your Japanese 10-key flick keyboard.</p>
+                  <Link href="/install#keyboard" className="link-underline mt-2 inline-block text-sm font-bold text-flame">Set up flick input</Link>
+                  {rival && <Link href="/play" className="mt-2 block text-sm font-bold underline">Go to desktop practice</Link>}
+                </div>
+              </section>
+            ) : null}
 
             {!rival && (
               <div className="mt-5 text-center">

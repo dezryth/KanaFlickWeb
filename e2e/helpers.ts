@@ -45,11 +45,17 @@ export async function fillUsername(page: Page, name: string): Promise<void> {
   const input = page.getByLabel("Username");
   await expect(input).toBeVisible();
   await input.fill(name);
+  const consent = page.getByRole("checkbox", { name: /10-key flick/ });
+  if (await consent.isVisible()) await consent.check();
 }
 
 /** Checks the lobby start button is enabled and starts the 60-kana sprint. */
 export async function startSprint(page: Page, name?: string): Promise<void> {
   if (name !== undefined) await fillUsername(page, name);
+  if (name === undefined) {
+    const consent = page.getByRole("checkbox", { name: /10-key flick/ });
+    if (await consent.isVisible()) await consent.check();
+  }
   const start = page.getByRole("button", { name: /start (60-kana sprint|ghost race)/i });
   await expect(start).toBeEnabled({ timeout: 15_000 });
   await start.click();

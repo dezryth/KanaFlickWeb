@@ -16,8 +16,7 @@ const FAQS = [
     q: "Do I need a Japanese keyboard on my phone?",
     a: (
       <>
-        For the best experience, yes: KanaFlick is built around your phone&apos;s own 10-key flick keyboard (or any
-        Japanese IME on desktop). Tap Start and it opens automatically — hiragana is matched to katakana targets for
+        Ranked sprints and ghost races require a mobile Japanese 10-key flick keyboard. Desktop keyboards are welcome in Practice &amp; Learn. Tap Start and it opens automatically — hiragana is matched to katakana targets for
         you, even in mixed words like コピーする. Setting one up takes about two minutes with our{" "}
         <Link href="/install#keyboard" className="link-underline font-bold text-flame">
           keyboard setup guide

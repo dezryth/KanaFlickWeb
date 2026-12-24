@@ -24,7 +24,7 @@ export interface LeaderboardRow {
 
 export interface LeaderboardClient {
   startSprint(name: string): Promise<string>;
-  finishSprint(token: string, cpm: number): Promise<Standings | undefined>;
+  finishSprint(token: string, cpm: number, review?: boolean): Promise<Standings | undefined>;
   getLeaderboard(country?: string, regions?: (codes: string[], local?: string) => void): Promise<LeaderboardRow[]>;
 }
 
@@ -73,7 +73,7 @@ export function createLeaderboardClient(options: LeaderboardClientOptions = {}):
 
   return {
     async startSprint(name: string): Promise<string> {
-      const response = await postJson(`${base}/sprints`, { name });
+      const response = await postJson(`${base}/sprints`, { name, flickOnly: true });
       if (!response.ok) throw new Error(await failureMessage(response));
       const data = (await response.json()) as { token?: unknown };
       if (typeof data.token !== "string" || data.token.length === 0) {
@@ -82,8 +82,8 @@ export function createLeaderboardClient(options: LeaderboardClientOptions = {}):
       return data.token;
     },
 
-    async finishSprint(token: string, cpm: number): Promise<Standings | undefined> {
-      const response = await postJson(`${base}/sprints/finish`, { token, cpm });
+    async finishSprint(token: string, cpm: number, review?: boolean): Promise<Standings | undefined> {
+      const response = await postJson(`${base}/sprints/finish`, { token, cpm, review: review || undefined });
       if (!response.ok) throw new Error(await failureMessage(response));
       if (response.status !== 204) return (await response.json()).standings;
     },
@@ -123,8 +123,8 @@ export function startSprint(name: string): Promise<string> {
 }
 
 /** Submits the sprint result; the server validates timing and keeps only the best. */
-export function finishSprint(token: string, cpm: number): Promise<Standings | undefined> {
-  return defaultClient.finishSprint(token, cpm);
+export function finishSprint(token: string, cpm: number, review?: boolean): Promise<Standings | undefined> {
+  return defaultClient.finishSprint(token, cpm, review);
 }
 
 /** Fetches the global top scores; every name includes its unique tag. */

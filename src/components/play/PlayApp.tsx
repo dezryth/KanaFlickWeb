@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Settings as SettingsIcon, Volume2, VolumeX } from "lucide-react";
+import { canCompete } from "@/lib/fair-play";
 import { CaptureInputController } from "@/components/play/captureInput";
 import { GameScreen } from "@/components/play/GameScreen";
 import { ReadyScreen } from "@/components/play/ReadyScreen";
@@ -43,6 +44,8 @@ interface PlayAppProps {
 
 interface ActiveRun {
   race: boolean;
+  letterKeys: number;
+  bulkWords: number;
   splits: Split[];
   ids: number[];
   id: number;
@@ -385,6 +388,7 @@ export function PlayApp({ rival }: PlayAppProps) {
   }, [focusCaptureField, sound, words]);
 
   const startRun = useCallback(() => {
+    if (!canCompete()) return;
     if (!words || words.length === 0) return;
 
     saveNickname(nickname);
@@ -416,6 +420,7 @@ export function PlayApp({ rival }: PlayAppProps) {
 
     const activeRun: ActiveRun = {
       race: Boolean(ghost),
+      letterKeys: 0, bulkWords: 0,
       splits: [],
       ids: ghost?.ids ?? deck.slice(0, 60).map(word => words.indexOf(word)),
       id: runId,
@@ -513,7 +518,7 @@ export function PlayApp({ rival }: PlayAppProps) {
         } else if (completedSprint && outcome.token) {
           const cpm = Math.round(result.cpm * 10) / 10;
           try {
-            const standings = await finishSprint(outcome.token, cpm);
+            const standings = await finishSprint(outcome.token, cpm, !!run && (run.letterKeys >= 8 || run.bulkWords >= 5));
             syncOutcome = { kind: "synced", standings };
           } catch (error) {
             syncOutcome = { kind: "error", message: describeSyncError(error) };
@@ -643,9 +648,14 @@ export function PlayApp({ rival }: PlayAppProps) {
       return;
     }
     const before = engine.getSnapshot();
+    if (before.mode === "ranked" && /insertFrom(Paste|Drop)/.test((event.nativeEvent as InputEvent).inputType)) {
+      field.value = before.rawInput;
+      return;
+    }
     const signal = capture.current.handleInput(field, engine);
     const after = engine.getSnapshot();
     const run = activeRunRef.current;
+    if (run && after.wordsCompleted > before.wordsCompleted && after.correctChars - before.correctChars >= 4) run.bulkWords++;
     if (run && run.splits.length <= 300 && after.correctChars !== before.correctChars) {
       run.splits.push({ ms: Math.round(after.elapsedMs), position: after.correctChars });
     }
@@ -805,6 +815,12 @@ export function PlayApp({ rival }: PlayAppProps) {
           maxLength={64}
           onCompositionEnd={(event) => {
             if (id === activeField.current) capture.current?.handleCompositionEnd(event.currentTarget);
+          }}
+          onPaste={event => { if (engine?.getSnapshot().mode === "ranked") event.preventDefault(); }}
+          onDrop={event => { if (engine?.getSnapshot().mode === "ranked") event.preventDefault(); }}
+          onKeyDown={event => {
+            const run = activeRunRef.current;
+            if (run && !event.repeat && /^Key[A-Z]$/.test(event.code)) run.letterKeys++;
           }}
           onInput={handleCaptureInput}
         />

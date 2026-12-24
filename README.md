@@ -25,6 +25,10 @@ Open the [leaderboard](https://kanaflick.com/play#leaderboard) and choose Global
 
 The fastest eligible score for each player appears on the leaderboard. Players with the same nickname get different tags. A private browser cookie identifies you. Clearing site data, switching browsers or installing the app in a separate browser profile can give you a new identity. Challenge links include your nickname, result, dictionary IDs and timed changes in correct kana count. Raw keystrokes stay on your device.
 
+### Fair play
+
+Ranked sprints and ghost races require mobile Japanese 10-key flick input. Desktop browsers can practice, see rankings and scan the QR code to continue on a phone. Existing scores remain on the boards. Browsers cannot verify the keyboard layout. Repeated letter-key events or bulk word completions flag a sprint in server logs for review without automatically rejecting it. No key values are logged.
+
 ### Ghost races
 
 Open a new shared result and choose **Race their ghost**. The first input starts both clocks. Purple marks the rival’s progress and gold marks yours. Every rematch uses the same words and finish line. Replayable races are excluded from the leaderboards and personal records. Older links without timing data still offer a CPM challenge.

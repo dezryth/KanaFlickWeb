@@ -1,3 +1,4 @@
+import { mobileBrowser } from "@/lib/fair-play";
 import {
   DEFAULT_LEADERBOARD_LIMIT,
   LeaderboardConfigError,
@@ -215,6 +216,12 @@ export async function handleGetLeaderboard(
   }
 }
 
+function requireMobile(request: Request) {
+  if (!mobileBrowser(request.headers.get("user-agent") ?? "")) {
+    throw new LeaderboardError(403, "mobile_required", "Ranked sprints require a mobile flick keyboard.");
+  }
+}
+
 export async function handleStartSprint(
   request: Request,
   options?: LeaderboardHttpOptions,
@@ -224,6 +231,8 @@ export async function handleStartSprint(
       throw new LeaderboardError(403, "origin_not_allowed", "Cross-origin requests are not allowed");
     }
     const body = assertJsonObject(await readJsonBody(request, 2_048));
+    requireMobile(request);
+    if (body.flickOnly !== true) throw new LeaderboardError(403, "confirmation_required", "Confirm the flick-only rules first.");
     const service = await resolveService(options);
     const result = await service.startSprint({
       cookieToken: getCookie(request, PLAYER_COOKIE_NAME),
@@ -257,7 +266,9 @@ export async function handleFinishSprint(
     }
     const body = assertJsonObject(await readJsonBody(request, 1_024));
     const service = await resolveService(options);
+    requireMobile(request);
     const standings = await service.finishSprint({
+      review: body.review === true,
       cookieToken: getCookie(request, PLAYER_COOKIE_NAME),
       token: body.token,
       cpm: body.cpm,

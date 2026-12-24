@@ -31,6 +31,7 @@ async function setup(limits?: { startPerMinute?: number; ipStartsPerMinute?: num
 function sameOriginHeaders(ip = "203.0.113.10"): Record<string, string> {
   return {
     host: "kanaflick.com",
+    "user-agent": "Mozilla/5.0 (iPhone) Mobile",
     origin: BASE_ORIGIN,
     "content-type": "application/json",
     "x-forwarded-for": ip,
@@ -47,7 +48,7 @@ function startRequest(name: unknown, options?: { cookie?: string; headers?: Reco
   return new Request(`${BASE_ORIGIN}/api/leaderboard/sprints`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, flickOnly: true }),
   });
 }
 
@@ -157,12 +158,13 @@ describe("leaderboard HTTP handlers", () => {
         method: "POST",
         headers: {
           host: "192.168.1.20:3000",
+          "user-agent": "Mozilla/5.0 (Android) Mobile",
           origin: lanOrigin,
           "content-type": "application/json",
           "x-forwarded-for": "192.168.1.30",
           "x-forwarded-proto": "http",
         },
-        body: JSON.stringify({ name: "LAN Tester" }),
+        body: JSON.stringify({ name: "LAN Tester", flickOnly: true }),
       });
 
     vi.stubEnv("NODE_ENV", "development");
@@ -306,10 +308,11 @@ describe("leaderboard HTTP handlers", () => {
     expect(((await second.json()) as { error: { code: string } }).error.code).toBe("rate_limited");
   });
 
-  it("requires same-origin POSTs when an Origin header is present but allows non-browser clients", async () => {
+  it("requires same-origin POSTs when an Origin header is present and accepts mobile requests without an Origin", async () => {
     const { options, advance } = await setup();
     const headers: Record<string, string> = {
       host: "kanaflick.com",
+      "user-agent": "Mozilla/5.0 (iPhone) Mobile",
       "content-type": "application/json",
       "x-forwarded-for": "203.0.113.20",
     };
@@ -317,7 +320,7 @@ describe("leaderboard HTTP handlers", () => {
       new Request(`${BASE_ORIGIN}/api/leaderboard/sprints`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ name: "CLI" }),
+        body: JSON.stringify({ name: "CLI", flickOnly: true }),
       }),
       options,
     );
@@ -335,4 +338,15 @@ describe("leaderboard HTTP handlers", () => {
     );
     expect(finish.status).toBe(200);
   });
+});
+
+it("rejects desktop starts and finishes and requires a flick agreement", async () => {
+  const { options } = await setup();
+  const headers = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X)" };
+  expect((await handleStartSprint(startRequest("Yuki", { headers }), options)).status).toBe(403);
+  expect((await handleFinishSprint(finishRequest({}, { headers }), options)).status).toBe(403);
+  const request = new Request(BASE_ORIGIN + "/api/leaderboard/sprints", {
+    method: "POST", headers: sameOriginHeaders(), body: JSON.stringify({ name: "Yuki" }),
+  });
+  expect((await handleStartSprint(request, options)).status).toBe(403);
 });

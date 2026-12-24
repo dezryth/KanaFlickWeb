@@ -194,6 +194,7 @@ export class LeaderboardService {
     token: unknown;
     cpm: unknown;
     country?: string;
+    review?: boolean;
     ip?: string;
   }) {
     const ipKey = `finish:${input.ip?.trim() || "unknown"}`;
@@ -249,6 +250,8 @@ export class LeaderboardService {
     }
 
     await this.store.recordBest({ playerId: player.id, cpm: input.cpm, now, country: input.country });
+    // Bulk IME commits can be legitimate. Flag for human review only.
+    if (input.review) console.warn("[fair-play] review sprint", { playerId: player.id, cpm: input.cpm });
     // A failed rank lookup must not turn an already saved sprint into a sync error.
     return this.store.standings(player.id, input.country).catch(() => undefined);
   }

@@ -296,3 +296,21 @@ test("practice reshuffles past 60 kana with no username or ranking", async ({ pa
   expect(board.starts).toHaveLength(0);
   expect(board.finishes).toHaveLength(0);
 });
+
+test("flick agreement persists and pasted kana cannot score", async ({page, context}) => {
+  await mockLeaderboard(context);
+  await page.goto("/play", { waitUntil: "networkidle" });
+  await startSprint(page, "Kai");
+  const target = await readTarget(page);
+  const field = page.getByLabel("Kana input");
+  expect(await field.evaluate(el => el.dispatchEvent(new Event("paste", { cancelable: true, bubbles: true })))).toBe(false);
+  await field.evaluate((el, text) => {
+    (el as HTMLInputElement).value = text;
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
+  }, target);
+  await expect(field).toHaveValue("");
+  await expect(page.locator("[data-word-counter]")).toHaveAttribute("data-word-counter", "0");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByRole("button", {name: /start 60-kana sprint/i})).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: /10-key flick/ })).toHaveCount(0);
+});

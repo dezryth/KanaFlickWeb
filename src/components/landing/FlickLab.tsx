@@ -61,7 +61,7 @@ export function FlickLab() {
             </h2>
             <p className="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-muted">
               Each of the ten main keys groups kana by sound. Start on か and a short flick gives you
-              き, く, け or こ. Try the demo here, then use your phone’s Japanese keyboard or a desktop IME for a sprint.
+              き, く, け or こ. Try the demo here, then use your phone’s Japanese 10-key keyboard for a sprint.
             </p>
 
             <ol className="mt-8 space-y-4">

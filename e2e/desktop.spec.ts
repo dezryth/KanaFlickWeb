@@ -83,6 +83,19 @@ test("landing page: hero, rank simulator, optional pad sandbox and sample share 
   await expect(page.getByRole("link", { name: /Beat Kana Flicker's 128\.4 CPM/i })).toBeVisible();
 });
 
+test("desktop hands off competition to a phone and allows local practice", async ({page, context}) => {
+  const board = await mockLeaderboard(context);
+  await page.goto("/play");
+  await expect(page.getByRole("img", { name: "Scan to play on your phone" })).toBeVisible();
+  await expect(page.getByLabel("Username")).toHaveCount(0);
+  await expect(page.getByText(/Keyboard choice is on the honor system/)).toBeVisible();
+  await page.getByRole("button", { name: "Practice & Learn" }).click();
+  await typeCurrentWordWithKeyboard(page);
+  expect(board.starts).toEqual([]);
+});
+
+test.describe("wide mobile browser", () => {
+test.use({ userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/132 Mobile Safari/537.36", hasTouch: true });
 test("install page: device tabs switch panels and the unified sprint lobby hydrates with its dictionary", async ({
   page,
   context,
@@ -139,11 +152,15 @@ test("lobby requires a persisted username and shows the tagged leaderboard", asy
   await expect(page.getByText(/leaderboard is warming up/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /practice & learn/i })).toHaveCount(1);
 
-  await fillUsername(page, "Scott");
+  await page.getByLabel("Username").fill("Scott");
+  await expect(start).toBeDisabled();
+  await page.getByRole("checkbox", { name: /10-key flick/ }).check();
   await expect(start).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem("kanaflick.nickname.v1"))).toBe("Scott");
 
-  // The username survives a reload and unlocks the sprint again.
+  await start.click();
+  await expect(page.getByLabel("Kana input")).toBeFocused();
+  // The username and confirmation survive a reload.
   await page.reload();
   await expect(page.getByLabel("Username")).toHaveValue("Scott");
   await expect(page.getByRole("button", { name: /start 60-kana sprint/i })).toBeEnabled();
@@ -510,4 +527,6 @@ test.describe("deployment updates", () => {
     await reload;
     await expect(name).toHaveValue("Kaori");
   });
+});
+
 });

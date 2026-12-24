@@ -60,7 +60,7 @@ describe("leaderboard client", () => {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: "Scott" }),
+      body: JSON.stringify({ name: "Scott", flickOnly: true }),
     });
 
     await expect(client.finishSprint("run-token-abc", 128.4)).resolves.toBeUndefined();
